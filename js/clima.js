@@ -83,7 +83,7 @@ function chuvaUpdate(dt) {
     const f = clamp(progresso(P) / (L * LAPS), 0, 1);
     const chove = f >= chuvaPlano.ini && f < chuvaPlano.fim;
     alvoI = chove ? chuvaPlano.forca * (0.85 + 0.15 * Math.sin(raceTime * 0.3)) : 0;
-    if (state === 'corrida' && chove !== choveAntes) { choveAntes = chove; aviso(chove ? 'CHUVA! 🌧️ CUIDADO NAS CURVAS' : 'A CHUVA PAROU ☀️'); }
+    if (state === 'corrida' && chove !== choveAntes) { choveAntes = chove; aviso(chove ? 'CHUVA! 🌧️ CUIDADO NAS CURVAS' : 'A CHUVA PAROU ☀️'); narrar(chove ? 'chuva' : 'parou', {}, 2.5); }
   }
   if (dt > 0) {
     chuvaI += clamp(alvoI - chuvaI, -dt * 0.12, dt * 0.12);

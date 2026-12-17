@@ -77,6 +77,7 @@
       </div>
     </div>
     <div class="campo">Cor do carro<div class="cores" id="cores" role="group" aria-label="Cor do carro"></div></div>
+    <div class="campo">Cor dos detalhes<div class="cores" id="cores2" role="group" aria-label="Cor dos detalhes"></div></div>
     <div class="campo">Música
       <div class="chips" id="musChips" role="group" aria-label="Música">
         <button type="button" data-m="trilha">Trilha Turbo</button><button type="button" data-m="minha">Minha música</button><button type="button" data-m="off">Sem música</button>
@@ -84,12 +85,30 @@
       <div class="mus-arq" id="musArq" hidden><span id="musNome"></span><button type="button" id="bArq">Escolher arquivo…</button></div>
       <input type="file" id="musFile" accept="audio/*" title="Escolher um arquivo de música" aria-label="Escolher um arquivo de música" hidden>
     </div>
+    <div class="campo">Narrador
+      <div class="chips" id="narChips" role="group" aria-label="Narrador">
+        <button type="button" data-n="on">🎙️ Ligado</button><button type="button" data-n="off">Desligado</button>
+      </div>
+      <div class="voz-sel" id="vozSel" hidden><label for="narVoz">Voz</label><select id="narVoz"></select><button type="button" id="bVoz">▶ Testar</button></div>
+      <button class="link" id="bGravar" type="button" hidden>🎙️ Gravar as falas com a minha voz</button>
+    </div>
     <button class="btn-go" id="bGo" type="button" disabled>CARREGANDO…</button>
     <button class="btn-camp" id="bCamp" type="button">🏆 CAMPEONATO</button>
     <button class="link" id="bCampNovo" type="button" hidden>Começar um campeonato novo</button>
     <button class="btn-2" id="bInstalar" type="button" hidden>📲 Instalar o jogo neste aparelho</button>
     <p class="rec" id="rec"></p>
     <p class="dica" id="dica">Teclado: ← → vira · ↑ acelera · ↓ freia · C troca a câmera · R retrovisor · segure V para olhar para trás · P pausa.<br>Freie antes das curvas fechadas, ou o carro escapa da pista!</p>
+  </div>
+</section>
+
+<section class="tela" id="gravar" hidden>
+  <div class="card">
+    <div class="titulo-fim">🎙️ Minha voz de narrador</div>
+    <p class="grav-dica">Toque em <b>● Gravar</b>, fale com emoção e toque em <b>■ Parar</b> (para sozinho em 6 segundos). Pode falar do seu jeito e até chamar a piloto pelo nome! As gravações ficam só neste aparelho.</p>
+    <p class="grav-conta" id="gravConta"></p>
+    <p class="grav-msg" id="gravMsg" role="status"></p>
+    <div class="grav-lista" id="gravLista"></div>
+    <button class="btn-go" id="bGravOk" type="button">PRONTO</button>
   </div>
 </section>
 
@@ -135,7 +154,7 @@ document.getElementById('bInstalar').onclick = function () {
 // Carrega o Three.js e depois os arquivos do jogo, em ordem.
 import * as THREE from 'three';
 window.THREE = THREE;
-for (const nome of ['base', 'pistas', 'carro', 'corrida', 'clima', 'som', 'jogo']) {
+for (const nome of ['base', 'pistas', 'carro', 'corrida', 'clima', 'som', 'narrador', 'jogo']) {
   await new Promise((ok, falha) => {
     const s = document.createElement('script');
     s.src = `js/${nome}.js`; s.onload = ok; s.onerror = () => falha(new Error('Não carregou js/' + nome + '.js'));

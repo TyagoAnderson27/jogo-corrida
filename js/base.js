@@ -10,8 +10,12 @@ const ACC = 15, BRK = 40, DRAG = 6;
 const STEER = 16, CF = 0.3; // força de virar e de "escapar" na curva
 let LAPS = 3; const LINE_S = 160;
 const AI_ACC = 12, AI_BRK = 26;
-const CORES = [['Vermelho', '#e10600'], ['Azul', '#1f5bff'], ['Laranja', '#ff7a00'], ['Verde', '#00a65a'], ['Rosa', '#ff3f9a'],
-  ['Roxo', '#7a2cf0'], ['Amarelo', '#f5c400'], ['Ciano', '#00b8cc'], ['Prata', '#aab2bd'], ['Preto', '#26262b']];
+const CORES = [['Vermelho', '#e10600'], ['Vinho', '#8c1230'], ['Rosa', '#ff3f9a'], ['Lilás', '#b48cff'], ['Roxo', '#7a2cf0'], ['Azul-marinho', '#0b2a6b'],
+  ['Azul', '#1f5bff'], ['Azul-céu', '#4fb3ff'], ['Ciano', '#00b8cc'], ['Verde-escuro', '#0c5a3a'], ['Verde', '#00a65a'], ['Verde-limão', '#8be000'],
+  ['Amarelo', '#f5c400'], ['Dourado', '#c9a227'], ['Laranja', '#ff7a00'], ['Prata', '#aab2bd'], ['Branco', '#f2f2f2'], ['Preto', '#26262b']];
+// pinturas dos rivais: [cor principal, cor dos detalhes]
+const PINTURAS = [['#1f5bff', '#f5c400'], ['#ff7a00', '#0b2a6b'], ['#00a65a', '#f2f2f2'], ['#ff3f9a', '#26262b'], ['#26262b', '#e10600'],
+  ['#00b8cc', '#f2f2f2'], ['#8c1230', '#c9a227'], ['#7a2cf0', '#4fb3ff'], ['#aab2bd', '#00b8cc'], ['#f5c400', '#26262b'], ['#e10600', '#f2f2f2']];
 const RIVAIS = ['Bia Turbo', 'Leo Faísca', 'Duda Veloz', 'Rafa Pneu', 'Nina Raio', 'Theo Curva', 'Malu Nitro'];
 const NUMS = [3, 11, 16, 22, 31, 44, 55, 63, 81, 88];
 const DIFS = { facil: 0.86, normal: 0.95, dificil: 1.03 };

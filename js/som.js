@@ -90,7 +90,7 @@ function pipoco(atraso) { rajada(0.025 + Math.random() * 0.02, 'lowpass', 600 + 
 let marchaAnt = 1, torcidaExtra = 0, giroLargada = 0.22;
 function somTick(dt) {
   if (!ac) return;
-  alvo(A.master.gain, mudo ? 0 : 0.9, 0.05);
+  alvo(A.master.gain, mudo ? 0 : 0.9 * (narrando ? 0.7 : 1), 0.12);
   const ativo = (state === 'corrida' || state === 'fim' || state === 'largada') && P;
   alvo(A.chuva.g.gain, 0.13 * chuvaI, 0.4);
   if (!ativo) { for (const g of [A.eng.gain, A.scr.g.gain, A.rumb.g.gain, A.vento.g.gain, A.torc.g.gain, A.zebG.gain, A.rivG.gain, A.turboG.gain, A.agua.g.gain]) alvo(g, 0, 0.08); return; }
@@ -234,6 +234,7 @@ function musicaTick() {
     else { if (musEl && !musEl.paused) musEl.pause(); vol = 0; }
   }
   if (musModo === 'off') vol = 0;
+  if (narrando) vol *= 0.4;
   alvo(A.mus.gain, vol, 0.3);
 }
 

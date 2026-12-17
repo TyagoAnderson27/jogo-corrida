@@ -2,8 +2,8 @@
    Scripts clássicos carregados em ordem por index.html; compartilham as variáveis globais. */
 /* ================= Regras da corrida ================= */
 const toque = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-function salvar() { localStorage.setItem('turbogp3d', JSON.stringify({ ...salvo, nome: cfg.nome, num: cfg.num, cor: cfg.cor, dif: cfg.dif, voltas: cfg.voltas, clima: cfg.clima, cam: camModo, pista: PI_ATUAL })); }
-function batida() { shake = 1; ruido(); if (toque && navigator.vibrate) navigator.vibrate(50); }
+function salvar() { localStorage.setItem('turbogp3d', JSON.stringify({ ...salvo, nome: cfg.nome, num: cfg.num, cor: cfg.cor, cor2: cfg.cor2, dif: cfg.dif, voltas: cfg.voltas, clima: cfg.clima, cam: camModo, pista: PI_ATUAL })); }
+function batida() { shake = 1; ruido(); if (state === 'corrida' && P.v > 15) narrar('batida', {}, 1); if (toque && navigator.vibrate) navigator.vibrate(50); }
 function aviso(t) { const a = $('aviso'); a.textContent = t; a.classList.remove('mostra'); void a.offsetWidth; a.classList.add('mostra'); }
 function acenderLuzes(n) { [...$('luzes').children].forEach((el, i) => el.classList.toggle('on', i < n)); gantryLuzes.forEach((m, i) => m.emissiveIntensity = i < n ? 4 : 0); }
 
@@ -14,7 +14,7 @@ function update(dt) {
     luzT += dt; const on = Math.min(5, Math.floor(luzT / 0.8));
     if (on > luzOn) { luzOn = on; acenderLuzes(on); beep(440, 0.2); }
     if (luzT >= 4 + luzHold) {
-      acenderLuzes(0); state = 'corrida'; raceTime = 0; lapStart = 0; beep(880, 0.5); torcidaExtra = 0.22; aviso('VAI! 🏁');
+      acenderLuzes(0); state = 'corrida'; raceTime = 0; lapStart = 0; beep(880, 0.5); torcidaExtra = 0.22; aviso('VAI! 🏁'); narrar('largada', {}, 3);
       setTimeout(() => { $('luzes').hidden = true; }, 900);
     }
     return;
@@ -34,7 +34,10 @@ function update(dt) {
         if (recorde) { rec.volta = lt; salvar(); }
         if (lt < bestRace) bestRace = lt;
         if (k >= LAPS) terminar();
-        else aviso(recorde && k > 1 ? 'VOLTA RECORDE! ⭐' : k === LAPS - 1 ? 'ÚLTIMA VOLTA!' : `VOLTA ${k + 1}`);
+        else {
+          aviso(recorde && k > 1 ? 'VOLTA RECORDE! ⭐' : k === LAPS - 1 ? 'ÚLTIMA VOLTA!' : `VOLTA ${k + 1}`);
+          if (k === LAPS - 1) narrar('ultima', {}, 3); else if (recorde && k > 1) narrar('recorde');
+        }
       }
     }
   }
@@ -48,6 +51,7 @@ function terminar() {
   resultado = { lista, pos, tempo: raceTime, recPos, melhor: bestRace, recVolta: bestRace <= (rec.volta || Infinity) };
   if (modoCamp && salvo.camp) resultado.camp = pontuarCamp(lista);
   aviso(pos === 1 ? 'VITÓRIA! 🏆' : 'BANDEIRADA! 🏁');
+  narrar(pos === 1 ? 'vitoria' : pos <= 3 ? 'podio' : 'fim', { pos }, 3);
   torcidaExtra = 0.3; if (pos <= 3) fanfarra(); else { nota(660, 0.15); nota(880, 0.3, 0.16); }
 }
 function mostrarFim() {
@@ -78,7 +82,8 @@ function atualizarHud() {
   setTxt('hTempo', fmt(state === 'corrida' ? raceTime : (resultado ? resultado.tempo : 0)));
   setTxt('hMelhor', 'Melhor volta ' + fmt(bestRace, 2));
   setTxt('hVel', String(Math.round(P.v * 3.6)));
-  if (state === 'corrida' && pos < posAnt) { nota(880, 0.08); nota(1320, 0.12, 0.08); torcidaExtra = Math.min(0.2, torcidaExtra + 0.05); mostrarPosicao(pos); }
+  if (state === 'corrida' && pos < posAnt) { nota(880, 0.08); nota(1320, 0.12, 0.08); torcidaExtra = Math.min(0.2, torcidaExtra + 0.05); mostrarPosicao(pos); narrar(pos === 1 ? 'lider' : 'ultrapassou', { pos }); }
+  else if (state === 'corrida' && pos > posAnt && raceTime > 4) narrar('perdeu', { pos }, 1);
   posAnt = pos;
   setTxt('hMarcha', 'Marcha ' + marchaDe(P.v));
   desenharMapa();
@@ -176,16 +181,16 @@ function iniciar() {
   for (const k in keys) keys[k] = false; hudCache = {}; posAnt = 8; marchaAnt = 1; giroLargada = 0.22;
   $('menu').hidden = true; $('fim').hidden = true; $('pausa').hidden = true;
   $('hud').hidden = false; $('mapa').hidden = false; $('luzes').hidden = false; $('ctl').hidden = !toque;
-  state = 'largada';
+  state = 'largada'; calarNarrador(); narrar('grid', {}, 3);
   if (toque && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
 }
 function irMenu() {
-  state = 'menu'; montarGrid(); chuvaPlano = null;
+  state = 'menu'; montarGrid(); chuvaPlano = null; calarNarrador();
   for (const id of ['fim', 'pausa', 'hud', 'mapa', 'luzes', 'ctl']) $(id).hidden = true;
   acenderLuzes(0); $('menu').hidden = false; mostrarRecordes();
 }
 let estadoAntes = 'corrida';
-function pausar() { if (state !== 'corrida' && state !== 'largada') return; estadoAntes = state; state = 'pausa'; $('pausa').hidden = false; $('bVoltar').focus(); }
+function pausar() { if (state !== 'corrida' && state !== 'largada') return; estadoAntes = state; state = 'pausa'; calarNarrador(); $('pausa').hidden = false; $('bVoltar').focus(); }
 function continuar() { if (state !== 'pausa') return; state = estadoAntes; $('pausa').hidden = true; }
 function trocarCamera() { camModo = camModo === 'tv' ? 'onboard' : 'tv'; camIniciada = false; salvar(); aviso(camModo === 'tv' ? 'CÂMERA DE TV' : 'CÂMERA ONBOARD'); }
 
@@ -227,11 +232,13 @@ $('bSom').onclick = () => { mudo = !mudo; salvo.mudo = mudo; salvar(); $('bSom')
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
 
 $('iNome').value = cfg.nome; $('iNum').value = cfg.num;
-const coresEl = $('cores');
-for (const [nome, hex] of CORES) {
-  const b = document.createElement('button'); b.type = 'button'; b.style.background = hex; b.setAttribute('aria-label', nome); b.setAttribute('aria-pressed', hex === cfg.cor);
-  b.onclick = () => { cfg.cor = hex; [...coresEl.children].forEach(x => x.setAttribute('aria-pressed', x === b)); montarGrid(); };
-  coresEl.appendChild(b);
+for (const [id, chave] of [['cores', 'cor'], ['cores2', 'cor2']]) {
+  const el = $(id);
+  for (const [nome, hex] of CORES) {
+    const b = document.createElement('button'); b.type = 'button'; b.style.background = hex; b.setAttribute('aria-label', nome); b.title = nome; b.setAttribute('aria-pressed', hex === cfg[chave]);
+    b.onclick = () => { cfg[chave] = hex; [...el.children].forEach(x => x.setAttribute('aria-pressed', x === b)); salvar(); montarGrid(); };
+    el.appendChild(b);
+  }
 }
 for (const b of $('difs').children) {
   b.setAttribute('aria-pressed', b.dataset.d === cfg.dif);
@@ -246,6 +253,29 @@ function chipsMenu(id, chave, ler, depois) {
 function textoSub() { $('subMenu').textContent = `22 pistas · 8 carros · ${cfg.voltas} voltas`; }
 chipsMenu('voltasChips', 'voltas', b => +b.dataset.v, textoSub); textoSub();
 chipsMenu('climaChips', 'clima', b => b.dataset.c);
+function listarVozes() {
+  const sel = $('narVoz'); sel.innerHTML = '';
+  const n = Object.keys(vozGravada).length;
+  const om = document.createElement('option'); om.value = '__minha'; om.textContent = n ? `🎙️ Minha voz (${n} ${n === 1 ? 'fala' : 'falas'})` : '🎙️ Minha voz (gravar)'; om.selected = usarMinhaVoz(); sel.appendChild(om);
+  for (const v of vozesPt) { const o = document.createElement('option'); o.value = v.name; o.textContent = nomeVoz(v); o.selected = !usarMinhaVoz() && v === vozPt; sel.appendChild(o); }
+  $('vozSel').hidden = !narradorOn; $('bGravar').hidden = !narradorOn;
+}
+$('narVoz').onchange = () => {
+  calarNarrador();
+  if ($('narVoz').value === '__minha') { salvo.voz = '__minha'; salvar(); if (!Object.keys(vozGravada).length) abrirGravar(); else $('bVoz').onclick(); return; }
+  vozPt = vozesPt.find(v => v.name === $('narVoz').value) || vozPt; salvo.voz = vozPt && vozPt.name; salvar(); narrar('ultrapassou', { pos: 1 }, 3);
+};
+$('bVoz').onclick = () => {
+  calarNarrador();
+  const opcoes = usarMinhaVoz() ? Object.keys(vozGravada) : ['ultrapassou', 'vitoria', 'chuva'];
+  if (opcoes.length) narrar(opcoes[Math.floor(Math.random() * opcoes.length)], { pos: 2 }, 3); else abrirGravar();
+};
+$('bGravar').onclick = abrirGravar; $('bGravOk').onclick = fecharGravar;
+listarVozes();
+for (const b of $('narChips').children) {
+  b.setAttribute('aria-pressed', (b.dataset.n === 'on') === narradorOn);
+  b.onclick = () => { narradorOn = b.dataset.n === 'on'; salvo.narrador = narradorOn; salvar(); [...$('narChips').children].forEach(x => x.setAttribute('aria-pressed', x === b)); if (narradorOn) narrar('largada', {}, 3); else calarNarrador(); listarVozes(); };
+}
 $('iNum').addEventListener('change', () => { cfg.num = clamp(parseInt($('iNum').value, 10) || 7, 1, 99); $('iNum').value = cfg.num; montarGrid(); });
 if (toque) $('dica').innerHTML = 'Botões na tela: ◀ ▶ vira, ACELERA e FREIO. 🎥 troca a câmera.<br>Deite o celular para ver melhor!';
 $('pAnt').onclick = () => trocarPista(PI_ATUAL - 1); $('pProx').onclick = () => trocarPista(PI_ATUAL + 1);

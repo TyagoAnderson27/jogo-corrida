@@ -1,7 +1,7 @@
 /* Turbo GP 3D — Estado da corrida, física, poeira, câmeras e minimapa.
    Scripts clássicos carregados em ordem por index.html; compartilham as variáveis globais. */
 /* ================= Estado ================= */
-const cfg = { nome: salvo.nome || '', num: salvo.num || 7, cor: salvo.cor || '#e10600', dif: salvo.dif || 'normal', voltas: salvo.voltas || 3, clima: salvo.clima || 'muda' };
+const cfg = { nome: salvo.nome || '', num: salvo.num || 7, cor: salvo.cor || '#e10600', cor2: salvo.cor2 || '#f2f2f2', dif: salvo.dif || 'normal', voltas: salvo.voltas || 3, clima: salvo.clima || 'muda' };
 // pista molhada (0 = seca, 1 = encharcada): o carro escorrega mais nas curvas e freia menos
 let molhado = 0;
 const cfAtual = () => CF * (1 + 0.5 * molhado), freioAtual = () => 1 - 0.25 * molhado;
@@ -11,16 +11,16 @@ let raceTime = 0, lapStart = 0, lapIdx = -1, bestRace = Infinity, resultado = nu
 let luzT = 0, luzOn = 0, luzHold = 0, fimT = 0, shake = 0, orbita = 0;
 const keys = { left: false, right: false, up: false, down: false, tras: false };
 
-function novoCarro(cor, num, slot, nome) {
-  const mesh = makeCar(cor, String(num)); scene.add(mesh);
+function novoCarro(cor, num, slot, nome, cor2) {
+  const mesh = makeCar(cor, String(num), cor2); scene.add(mesh);
   return { mesh, nome, slot, dist: LINE_S - 12 - slot * 9, d: slot % 2 ? -3.2 : 3.2, v: 0, ddot: 0, steer: 0, lane: slot % 2 ? -3 : 3, vmax: VMAX, yaw: 0, fora: false, grip: 0 };
 }
 function montarGrid() {
   for (const c of carros) { scene.remove(c.mesh); c.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   carros = [];
-  const cores = CORES.map(c => c[1]).filter(c => c !== cfg.cor), nums = NUMS.filter(n => n !== cfg.num);
-  for (let g = 0; g < 7; g++) { const c = novoCarro(cores[g], nums[g], g, RIVAIS[g]); c.vmax = VMAX * (0.95 - g * 0.018) * DIFS[cfg.dif] * (0.975 + Math.random() * 0.05); carros.push(c); }
-  P = novoCarro(cfg.cor, cfg.num, 7, cfg.nome || 'Você'); carros.push(P);
+  const pint = PINTURAS.filter(p => p[0] !== cfg.cor), nums = NUMS.filter(n => n !== cfg.num);
+  for (let g = 0; g < 7; g++) { const c = novoCarro(pint[g][0], nums[g], g, RIVAIS[g], pint[g][1]); c.vmax = VMAX * (0.95 - g * 0.018) * DIFS[cfg.dif] * (0.975 + Math.random() * 0.05); carros.push(c); }
+  P = novoCarro(cfg.cor, cfg.num, 7, cfg.nome || 'Você', cfg.cor2); carros.push(P);
   for (const c of carros) poseCar(c, 0);
 }
 const progresso = c => c.dist - LINE_S;

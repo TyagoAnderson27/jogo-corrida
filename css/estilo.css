@@ -28,9 +28,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 @keyframes aviso{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}22%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%)}}
 
 .pos-grande{position:fixed;top:44%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;opacity:0;line-height:.9}
-.pos-grande b{display:block;font-size:clamp(90px,22vw,200px);font-weight:900;font-style:italic;color:#ffd400;-webkit-text-stroke:4px #111;paint-order:stroke fill;text-shadow:0 8px 0 rgba(0,0,0,.35),0 0 40px rgba(255,212,0,.45)}
-.pos-grande small{display:block;font-size:clamp(14px,3vw,22px);font-weight:900;letter-spacing:.12em;color:#3ddc84;text-shadow:0 2px 0 #111,0 0 10px rgba(0,0,0,.6)}
-.pos-grande.p1 b{color:#fff;text-shadow:0 8px 0 rgba(0,0,0,.35),0 0 50px rgba(255,212,0,.9)}
+.pos-grande b{display:block;font-size:clamp(90px,22vw,200px);font-weight:900;font-style:italic;color:rgba(255,212,0,.42);-webkit-text-stroke:3px rgba(255,255,255,.55);paint-order:stroke fill;text-shadow:0 0 30px rgba(255,212,0,.25)}
+.pos-grande small{display:block;font-size:clamp(14px,3vw,22px);font-weight:900;letter-spacing:.12em;color:rgba(61,220,132,.8);text-shadow:0 1px 0 rgba(0,0,0,.5)}
+.pos-grande.p1 b{color:rgba(255,255,255,.45);-webkit-text-stroke-color:rgba(255,212,0,.75);text-shadow:0 0 40px rgba(255,212,0,.45)}
 .pos-grande.mostra{animation:posg 1.6s cubic-bezier(.2,.9,.3,1.2) forwards}
 @keyframes posg{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}26%{transform:translate(-50%,-50%) scale(1)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}}
 @media (prefers-reduced-motion:reduce){.pos-grande.mostra{animation-duration:1.2s;animation-timing-function:linear}}
@@ -57,7 +57,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .chips button{flex:1;padding:12px 6px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);font-size:14px;text-transform:none;letter-spacing:0}
 .chips button[aria-pressed="true"]{background:#ffd400;color:#111;border-color:#ffd400;font-weight:800}
 .cores{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
-.cores button{width:38px;height:38px;border-radius:50%;border:3px solid rgba(255,255,255,.15)}
+.cores button{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.15)}
 .cores button[aria-pressed="true"]{border-color:#fff;box-shadow:0 0 0 3px rgba(255,212,0,.7)}
 .cores button:focus-visible,.chips button:focus-visible{outline:2px solid #ffd400;outline-offset:2px}
 .btn-go{display:block;width:100%;margin-top:16px;padding:16px;border-radius:16px;background:linear-gradient(180deg,#ff3b3b,#d10000);font-size:20px;font-weight:900;font-style:italic;letter-spacing:.04em;box-shadow:0 8px 0 #7a0000,0 14px 30px rgba(255,0,0,.25);transition:transform .08s}
@@ -90,6 +90,26 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 @keyframes pula{to{transform:translateY(-8px) scale(1.06)}}
 @media (prefers-reduced-motion:reduce){.trofeu{animation:none}}
 .mus-arq{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:13px;text-transform:none;letter-spacing:0}
+#gravar .titulo-fim{font-size:26px;line-height:1.1}
+.grav-dica{font-size:13px;opacity:.85;margin:6px 0 4px;line-height:1.4}
+.grav-conta{font-size:12px;color:#ffd400;margin:0 0 4px}
+.grav-msg{font-size:13px;color:#ff8a8a;margin:0}
+.grav-lista{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px}
+.fala-linha{display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.fala-linha.ok{border-color:rgba(61,220,132,.45)}
+.fala-linha.gravando{border-color:#ff3b3b;background:rgba(255,59,59,.12)}
+.fala-txt{flex:1;min-width:0}
+.fala-txt b{display:block;font-size:14px}
+.fala-txt small{display:block;font-size:12px;opacity:.7;text-transform:none;letter-spacing:0}
+.fala-linha button{flex:none;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.1);font-weight:800;font-size:13px}
+.fala-linha .fg{background:#ff3b3b;color:#fff}
+.fala-linha.gravando .fg{animation:pisca 1s steps(2) infinite}
+.fala-linha button:disabled{opacity:.3}
+@keyframes pisca{50%{opacity:.5}}
+.voz-sel{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;text-transform:none;letter-spacing:0}
+.voz-sel select{flex:1;min-width:0;padding:8px;border-radius:10px;background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.18);font:inherit}
+.voz-sel select option{color:#111}
+.voz-sel button{flex:none;padding:8px 12px;border-radius:10px;background:#ffd400;color:#111;font-weight:800}
 .mus-arq span{opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mus-arq button{flex:none;padding:8px 12px;border-radius:10px;background:#ffd400;color:#111;font-weight:800}
 .rec{margin-top:14px;font-size:13px;opacity:.8;text-align:center}
@@ -114,7 +134,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 
 @media (max-height:520px){
 .card{padding:16px 18px 12px}.logo{font-size:32px}.sub{margin:4px 0 10px}.campo{margin-bottom:8px}
-.campo input{padding:9px 12px}.chips button{padding:9px 6px}.cores button{width:32px;height:32px}
+.campo input{padding:9px 12px}.chips button{padding:9px 6px}.cores button{width:30px;height:30px}
 .btn-go{margin-top:10px;padding:12px}.dica{display:none}
 .podio{height:140px;margin:10px 0}.degrau.p1 .blk{height:80px}.degrau.p2 .blk{height:60px}.degrau.p3 .blk{height:45px}.titulo-fim{font-size:30px}
 #mapa{width:96px;height:96px;top:calc(64px + env(safe-area-inset-top))}

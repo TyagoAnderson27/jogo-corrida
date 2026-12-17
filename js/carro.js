@@ -51,59 +51,106 @@ function perfilCima(pts, esp, mat) {
   return new THREE.Mesh(geo, mat);
 }
 
-function makeCar(cor, num) {
+// Junta as peças fixas do carro que usam o mesmo material num só objeto (bem mais leve para o celular).
+function juntarPecas(g) {
+  const grupos = new Map();
+  for (const m of [...g.children]) {
+    if (!m.isMesh || m.userData.fica) continue;
+    m.updateMatrix();
+    let geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    geo.applyMatrix4(m.matrix);
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    if (!grupos.has(m.material)) grupos.set(m.material, []);
+    grupos.get(m.material).push(geo); g.remove(m); m.geometry.dispose();
+  }
+  for (const [mat, geos] of grupos) {
+    let total = 0; for (const q of geos) total += q.attributes.position.count;
+    const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3); let k = 0;
+    for (const q of geos) { pos.set(q.attributes.position.array, k * 3); nor.set(q.attributes.normal.array, k * 3); k += q.attributes.position.count; q.dispose(); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m);
+  }
+}
+
+// Reflexo de céu para a pintura brilhar (feito uma vez e usado por todos os carros).
+let envCarros = null;
+function reflexoCarros() {
+  if (envCarros) return envCarros;
+  const tex = canvasTex(8, 256, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, '#9fc4ff'); gr.addColorStop(0.45, '#ffffff'); gr.addColorStop(0.52, '#8a8f99'); gr.addColorStop(1, '#2a2d33');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+  const cena = new THREE.Scene(); cena.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide })));
+  const faixa = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.2), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide })); faixa.position.set(0, 6, 0); faixa.rotation.x = Math.PI / 2; cena.add(faixa);
+  const pm = new THREE.PMREMGenerator(renderer); envCarros = pm.fromScene(cena, 0.02).texture; pm.dispose();
+  return envCarros;
+}
+
+function makeCar(cor, num, cor2 = '#f2f2f2') {
   const g = new THREE.Group();
-  const body = new THREE.MeshPhysicalMaterial({ color: cor, metalness: 0.45, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12 });
-  const dark = new THREE.MeshStandardMaterial({ color: new THREE.Color(cor).multiplyScalar(0.35), metalness: 0.4, roughness: 0.45 });
-  const acento = new THREE.MeshStandardMaterial({ color: new THREE.Color(cor).lerp(new THREE.Color('#ffffff'), 0.75), metalness: 0.3, roughness: 0.35 });
+  const env = reflexoCarros(), refl = PISTA && PISTA.ceu === 'noite' ? 0.3 : 0.9;
+  const body = new THREE.MeshPhysicalMaterial({ color: cor, metalness: 0.4, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08, envMap: env, envMapIntensity: refl });
+  const dark = new THREE.MeshStandardMaterial({ color: new THREE.Color(cor).multiplyScalar(0.35), metalness: 0.4, roughness: 0.45, envMap: env, envMapIntensity: refl * 0.5 });
+  const acento = new THREE.MeshPhysicalMaterial({ color: cor2, metalness: 0.4, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08, envMap: env, envMapIntensity: refl });
+  const carb = carbonMat.clone(); carb.envMap = env; carb.envMapIntensity = refl * 0.6;
+  const capacete = new THREE.MeshPhysicalMaterial({ color: cor2, roughness: 0.2, clearcoat: 1, envMap: env, envMapIntensity: refl });
   const por = (m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
   const caixa = (w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) => por(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), x, y, z, rx, ry, rz);
 
   // assoalho com efeito solo (bordas que abrem antes dos pontões e fecham antes das rodas traseiras)
   const meio = [[0.2, 1.05], [0.62, 0.62], [0.78, 0.1], [0.8, -0.85], [0.64, -1.12], [0.56, -1.98]];
-  por(perfilCima([...meio, ...meio.slice().reverse().map(([x, z]) => [-x, z])], 0.035, carbonMat), 0, 0.05, 0);
-  for (const s of [-1, 1]) caixa(0.03, 0.06, 1.0, carbonMat, s * 0.79, 0.1, -0.35);           // borda do assoalho
-  caixa(1.1, 0.04, 0.32, carbonMat, 0, 0.14, -2.1, 0.32);                                         // difusor
+  por(perfilCima([...meio, ...meio.slice().reverse().map(([x, z]) => [-x, z])], 0.035, carb), 0, 0.05, 0);
+  for (const s of [-1, 1]) caixa(0.03, 0.06, 1.0, carb, s * 0.79, 0.1, -0.35);           // borda do assoalho
+  caixa(1.1, 0.04, 0.32, carb, 0, 0.14, -2.1, 0.32);                                         // difusor
 
   // monocoque + bico fino e longo
   por(casco([[2.98, 0.15, 0.09, 0.2], [2.5, 0.24, 0.16, 0.26], [1.8, 0.36, 0.26, 0.34], [1.05, 0.5, 0.36, 0.43],
     [0.35, 0.62, 0.44, 0.46], [-0.45, 0.56, 0.48, 0.48], [-1.25, 0.4, 0.4, 0.46], [-1.95, 0.2, 0.22, 0.38], [-2.18, 0.13, 0.13, 0.35]], body));
-  // faixa de destaque em cima do bico
-  por(casco([[2.7, 0.06, 0.012, 0.325], [2.5, 0.07, 0.012, 0.346], [1.8, 0.09, 0.012, 0.476], [1.1, 0.1, 0.012, 0.6]], acento));
+  // ponta do bico e faixa de destaque em cima, na cor dos detalhes
+  por(casco([[3.0, 0.13, 0.08, 0.2], [2.72, 0.2, 0.13, 0.235]], acento));
+  por(casco([[2.7, 0.1, 0.012, 0.302], [2.5, 0.11, 0.012, 0.346], [1.8, 0.13, 0.012, 0.476], [1.1, 0.14, 0.012, 0.6]], acento));
 
   // pontões com entrada fina e a "rampa" que desce para trás (downwash)
   for (const s of [-1, 1]) {
     por(casco([[0.62, 0.3, 0.3, 0.42], [0.45, 0.42, 0.36, 0.42], [-0.25, 0.46, 0.34, 0.4], [-0.95, 0.32, 0.2, 0.3], [-1.45, 0.14, 0.1, 0.22]], body, s * 0.56));
-    caixa(0.36, 0.06, 0.04, carbonMat, s * 0.56, 0.52, 0.63);   // boca da entrada de ar
+    caixa(0.36, 0.06, 0.04, carb, s * 0.56, 0.52, 0.63);   // boca da entrada de ar
     caixa(0.36, 0.03, 0.03, dark, s * 0.56, 0.29, 0.62);
+    por(casco([[0.42, 0.1, 0.012, 0.606], [-0.25, 0.12, 0.012, 0.576], [-0.95, 0.08, 0.012, 0.406]], acento, s * 0.6));   // faixa nos pontões
+    caixa(0.05, 0.015, 0.9, acento, s * 0.79, 0.135, -0.35);   // borda do assoalho colorida
+    caixa(0.03, 0.12, 0.42, dark, s * 0.84, 0.13, 0.62);      // aleta na frente do assoalho
   }
   // capô do motor, entrada de ar sobre o piloto e barbatana
   por(casco([[0.3, 0.24, 0.2, 0.8], [-0.25, 0.34, 0.3, 0.74], [-0.95, 0.24, 0.24, 0.63], [-1.75, 0.1, 0.12, 0.5]], body));
   por(casco([[0.12, 0.05, 0.011, 0.9], [-0.3, 0.06, 0.011, 0.89], [-0.95, 0.05, 0.011, 0.75]], acento));
-  caixa(0.2, 0.12, 0.03, carbonMat, 0, 0.8, 0.31);
+  caixa(0.2, 0.12, 0.03, carb, 0, 0.8, 0.31);
+  caixa(0.16, 0.05, 0.08, carb, 0, 0.93, 0.18);                       // câmera de TV em cima
+  por(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 12), new THREE.MeshStandardMaterial({ color: '#5a5f66', metalness: 0.9, roughness: 0.3 })), 0, 0.53, -2.2, Math.PI / 2); // escapamento
   por(perfilLado([[-0.3, 0.86], [-1.85, 0.62], [-1.85, 0.98], [-1.5, 0.98]], 0.018, dark));
 
   // cockpit, halo, piloto e retrovisores
-  caixa(0.42, 0.04, 0.72, carbonMat, 0, 0.685, 0.45);
-  const helmet = por(new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 14), helmetMat), 0, 0.74, 0.4);
-  const viseira = caixa(0.22, 0.055, 0.05, carbonMat, 0, 0.76, 0.55);
-  por(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.032, 8, 26, Math.PI), carbonMat), 0, 0.82, 0.42, Math.PI / 2);
-  caixa(0.05, 0.22, 0.06, carbonMat, 0, 0.73, 0.74, -0.35);
-  for (const s of [-1, 1]) { caixa(0.16, 0.07, 0.05, body, s * 0.43, 0.66, 0.82); caixa(0.12, 0.02, 0.02, carbonMat, s * 0.34, 0.64, 0.82); }
+  caixa(0.42, 0.04, 0.72, carb, 0, 0.685, 0.45);
+  const helmet = por(new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 14), capacete), 0, 0.74, 0.4);
+  const viseira = caixa(0.22, 0.055, 0.05, carb, 0, 0.76, 0.55);
+  helmet.userData.fica = viseira.userData.fica = true; // somem na câmera onboard
+  por(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.032, 8, 26, Math.PI), carb), 0, 0.82, 0.42, Math.PI / 2);
+  caixa(0.05, 0.22, 0.06, carb, 0, 0.73, 0.74, -0.35);
+  for (const s of [-1, 1]) { caixa(0.16, 0.07, 0.05, body, s * 0.43, 0.66, 0.82); caixa(0.12, 0.02, 0.02, carb, s * 0.34, 0.64, 0.82); }
 
   // asa dianteira em 3 lâminas que sobem nas pontas + placas laterais
-  caixa(1.95, 0.03, 0.42, carbonMat, 0, 0.08, 2.78);
+  caixa(1.95, 0.03, 0.42, carb, 0, 0.08, 2.78);
   for (const s of [-1, 1]) {
     caixa(0.62, 0.028, 0.22, body, s * 0.62, 0.135, 2.62, -0.28, 0, s * 0.08);
+    caixa(0.3, 0.02, 0.2, carb, s * 0.92, 0.74, 1.6, 0, 0, -s * 0.15);   // defletor em cima da roda dianteira
     caixa(0.55, 0.026, 0.16, acento, s * 0.66, 0.2, 2.52, -0.5, 0, s * 0.12);
     por(perfilLado([[3.0, 0.05], [2.42, 0.05], [2.42, 0.3], [2.62, 0.3], [3.0, 0.14]], 0.03, dark), s * 0.97, 0, 0);
   }
   // asa traseira: plano principal, aba móvel (DRS), placas curvas e asa baixa (beam wing)
-  caixa(1.12, 0.045, 0.32, carbonMat, 0, 0.95, -2.2, 0.12);
-  caixa(1.12, 0.04, 0.22, body, 0, 1.07, -2.32, 0.55);
-  caixa(0.9, 0.03, 0.15, carbonMat, 0, 0.44, -2.22, 0.25);
+  caixa(1.12, 0.045, 0.32, carb, 0, 0.95, -2.2, 0.12);
+  caixa(1.12, 0.04, 0.22, acento, 0, 1.07, -2.32, 0.55);
+  caixa(0.9, 0.03, 0.15, carb, 0, 0.44, -2.22, 0.25);
   for (const s of [-1, 1]) por(perfilLado([[-1.98, 0.5], [-2.45, 0.5], [-2.45, 1.14], [-2.12, 1.14], [-2.0, 1.0], [-1.98, 0.78]], 0.03, body), s * 0.575, 0, 0);
-  caixa(0.07, 0.5, 0.1, carbonMat, 0, 0.66, -2.12);   // pilar central da asa
+  caixa(0.07, 0.5, 0.1, carb, 0, 0.66, -2.12);   // pilar central da asa
 
   // luzes: de freio nas placas da asa e a central (que pisca na chuva, como nas corridas de verdade)
   const luzMat = new THREE.MeshStandardMaterial({ color: '#2a0303', emissive: '#ff1a10', emissiveIntensity: 0.4 });
@@ -118,10 +165,10 @@ function makeCar(cor, num) {
 
   // suspensão (braços finos)
   for (const s of [-1, 1]) {
-    caixa(0.62, 0.025, 0.06, carbonMat, s * 0.5, 0.42, 1.62, 0, 0, s * 0.12);
-    caixa(0.62, 0.025, 0.06, carbonMat, s * 0.5, 0.27, 1.55, 0, 0, s * -0.08);
-    caixa(0.55, 0.025, 0.06, carbonMat, s * 0.62, 0.45, -1.35, 0, 0, s * 0.1);
-    caixa(0.55, 0.025, 0.06, carbonMat, s * 0.62, 0.28, -1.3, 0, 0, s * -0.06);
+    caixa(0.62, 0.025, 0.06, carb, s * 0.5, 0.42, 1.62, 0, 0, s * 0.12);
+    caixa(0.62, 0.025, 0.06, carb, s * 0.5, 0.27, 1.55, 0, 0, s * -0.08);
+    caixa(0.55, 0.025, 0.06, carb, s * 0.62, 0.45, -1.35, 0, 0, s * 0.1);
+    caixa(0.55, 0.025, 0.06, carb, s * 0.62, 0.28, -1.3, 0, 0, s * -0.06);
   }
 
   // rodas de 18" com perfil baixo e calota
@@ -140,9 +187,10 @@ function makeCar(cor, num) {
 
   // números no bico e nas placas da asa traseira
   const nt = numeroTex(num), dm = new THREE.MeshBasicMaterial({ map: nt, transparent: true });
-  const n1 = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), dm); n1.position.set(0, 0.54, 1.5); n1.rotation.x = -Math.PI / 2 + 0.18; g.add(n1);
-  for (const s of [-1, 1]) { const n2 = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), dm); n2.position.set(s * 0.594, 0.82, -2.22); n2.rotation.y = s * Math.PI / 2; g.add(n2); }
+  const n1 = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), dm); n1.position.set(0, 0.54, 1.5); n1.rotation.x = -Math.PI / 2 + 0.18; n1.userData.fica = true; g.add(n1);
+  for (const s of [-1, 1]) { const n2 = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), dm); n2.position.set(s * 0.594, 0.82, -2.22); n2.rotation.y = s * Math.PI / 2; n2.userData.fica = true; g.add(n2); }
 
+  juntarPecas(g);
   g.userData = { rodas, luzMat, luzChuva, brilhoMat, brilhoChuva, cabeca: [helmet, viseira], cor };
   return g;
 }
