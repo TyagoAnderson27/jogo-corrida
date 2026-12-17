@@ -91,11 +91,11 @@ let marchaAnt = 1, torcidaExtra = 0, giroLargada = 0.22;
 function somTick(dt) {
   if (!ac) return;
   alvo(A.master.gain, mudo ? 0 : 0.9 * (narrando ? 0.7 : 1), 0.12);
-  const ativo = (state === 'corrida' || state === 'fim' || state === 'largada') && P && !cerimonia;
+  const ativo = (state === 'corrida' || state === 'fim' || state === 'largada') && P && !cerimonia && !replay;
   alvo(A.chuva.g.gain, 0.13 * chuvaI, 0.4);
   if (!ativo) {
     for (const g of [A.eng.gain, A.scr.g.gain, A.rumb.g.gain, A.vento.g.gain, A.zebG.gain, A.rivG.gain, A.turboG.gain, A.agua.g.gain]) alvo(g, 0, 0.08);
-    alvo(A.torc.g.gain, cerimonia ? 0.1 + torcidaExtra : 0, 0.25); torcidaExtra = Math.max(0, torcidaExtra - dt * 0.03); // torcida no pódio
+    alvo(A.torc.g.gain, cerimonia || replay ? 0.1 + torcidaExtra : 0, 0.25); torcidaExtra = Math.max(0, torcidaExtra - dt * 0.03); // torcida no pódio
     return;
   }
   const v = P.v, g = marchaDe(v), corre = state === 'corrida';

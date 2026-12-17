@@ -24,6 +24,7 @@
   <div class="box"><small>Posição</small><b id="hPos">P8</b><span class="de">/8</span></div>
   <div class="box"><small>Volta</small><b id="hVolta">1</b><span class="de" id="hVoltas">/3</span></div>
   <div class="box"><small>km/h</small><b id="hVel">0</b><span class="linha2" id="hMarcha">Marcha 1</span></div>
+  <div class="box"><small>Pneu</small><b id="hPneu" class="pneu">MACIO</b><span class="linha2" id="hDesg">100%</span></div>
   <div class="esp"></div>
   <div class="box"><small>Tempo</small><b id="hTempo">0:00.0</b><span class="linha2" id="hMelhor">Melhor volta —</span></div>
   <button class="ico" id="bRet" type="button" aria-label="Ligar ou desligar o retrovisor">🪞</button>
@@ -32,6 +33,20 @@
   <button class="ico" id="bSom" type="button" aria-label="Ligar ou desligar o som">🔊</button>
   <button class="ico" id="bPausa" type="button" aria-label="Pausar">❚❚</button>
 </div>
+<div class="estrat" id="estrat">
+  <button class="tag" id="bBox" type="button" aria-label="Pedir parada nos boxes">🔧 BOX</button>
+  <button class="tag" id="bDrs" type="button" aria-label="Abrir a asa (DRS)">💨 DRS</button>
+  <span class="tag sc" id="tSc" hidden>🟡 SAFETY CAR</span>
+</div>
+<div class="box-esc" id="boxEsc" hidden>
+  <div class="cerim-tit">🔧 Qual pneu?</div>
+  <div class="pneus">
+    <button type="button" data-p="macio"><i style="background:#ff3b3b"></i>MACIO<small>rápido, gasta logo</small></button>
+    <button type="button" data-p="duro"><i style="background:#f2f2f2"></i>DURO<small>dura mais</small></button>
+    <button type="button" data-p="chuva"><i style="background:#2f8bff"></i>CHUVA<small>pista molhada</small></button>
+  </div>
+</div>
+<div class="rep-tag" id="repTag" hidden><b>⏪ REPLAY</b><button type="button" id="bRepPula">Pular ▶</button></div>
 <div id="retro" hidden aria-hidden="true"><span>RETROVISOR</span></div>
 <canvas id="mapa" width="260" height="260" hidden aria-hidden="true"></canvas>
 <div class="luzes" id="luzes" hidden><i></i><i></i><i></i><i></i><i></i></div>
@@ -76,6 +91,11 @@
         </div>
       </div>
     </div>
+    <div class="campo">Carro fantasma 👻 <small class="mini">(sua melhor volta em cada pista)</small>
+      <div class="chips" id="fanChips" role="group" aria-label="Carro fantasma">
+        <button type="button" data-f="on">Ligado</button><button type="button" data-f="off">Desligado</button>
+      </div>
+    </div>
     <div class="campo">Cor do carro<div class="cores" id="cores" role="group" aria-label="Cor do carro"></div></div>
     <div class="campo">Cor dos detalhes<div class="cores" id="cores2" role="group" aria-label="Cor dos detalhes"></div></div>
     <div class="campo">Música
@@ -97,7 +117,7 @@
     <button class="link" id="bCampNovo" type="button" hidden>Começar um campeonato novo</button>
     <button class="btn-2" id="bInstalar" type="button" hidden>📲 Instalar o jogo neste aparelho</button>
     <p class="rec" id="rec"></p>
-    <p class="dica" id="dica">Teclado: ← → vira · ↑ acelera · ↓ freia · C troca a câmera · R retrovisor · segure V para olhar para trás · P pausa.<br>Freie antes das curvas fechadas, ou o carro escapa da pista!</p>
+    <p class="dica" id="dica">Teclado: ← → vira · ↑ acelera · ↓ freia · C troca a câmera · R retrovisor · segure V para olhar para trás · P pausa.<br>B box (troca de pneu) · E abre o DRS perto do carro da frente · G liga o fantasma.<br>Freie antes das curvas fechadas, ou o carro escapa da pista!</p>
   </div>
 </section>
 
@@ -160,7 +180,7 @@ document.getElementById('bInstalar').onclick = function () {
 // Carrega o Three.js e depois os arquivos do jogo, em ordem.
 import * as THREE from 'three';
 window.THREE = THREE;
-for (const nome of ['base', 'pistas', 'carro', 'corrida', 'clima', 'som', 'narrador', 'podio', 'jogo']) {
+for (const nome of ['base', 'pistas', 'carro', 'corrida', 'clima', 'som', 'narrador', 'podio', 'estrategia', 'replay', 'jogo']) {
   await new Promise((ok, falha) => {
     const s = document.createElement('script');
     s.src = `js/${nome}.js`; s.onload = ok; s.onerror = () => falha(new Error('Não carregou js/' + nome + '.js'));

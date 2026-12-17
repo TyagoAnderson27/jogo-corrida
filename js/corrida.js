@@ -4,7 +4,6 @@
 const cfg = { nome: salvo.nome || '', num: salvo.num || 7, cor: salvo.cor || '#e10600', cor2: salvo.cor2 || '#f2f2f2', dif: salvo.dif || 'normal', voltas: salvo.voltas || 3, clima: salvo.clima || 'muda' };
 // pista molhada (0 = seca, 1 = encharcada): o carro escorrega mais nas curvas e freia menos
 let molhado = 0;
-const cfAtual = () => CF * (1 + 0.5 * molhado), freioAtual = () => 1 - 0.25 * molhado;
 let state = 'menu', camModo = salvo.cam || 'tv';
 let carros = [], P = null;
 let raceTime = 0, lapStart = 0, lapIdx = -1, bestRace = Infinity, resultado = null;
@@ -27,24 +26,28 @@ const progresso = c => c.dist - LINE_S;
 
 /* ================= Física ================= */
 function playerUpdate(dt, corre) {
-  const o = sample(P.dist); const v = P.v;
+  if (P.pit) { pitUpdate(P, dt); P.fora = false; P.grip = 0; return; }
+  const o = sample(P.dist); const v = P.v, cf = cfDe(P);
   const inp = corre ? (keys.left ? 1 : 0) - (keys.right ? 1 : 0) : 0;
   P.steer += (inp - P.steer) * Math.min(1, dt * 9);
-  let ddot = P.steer * STEER * Math.min(1, v / 25) - o.k * v * v * cfAtual();
+  let ddot = P.steer * STEER * Math.min(1, v / 25) - o.k * v * v * cf;
   const fora = Math.abs(P.d) > HW + 1.4;
-  if (corre && keys.up) P.v += ACC * (1 - 0.55 * v / VMAX) * dt;
-  else if (corre && keys.down) P.v -= BRK * freioAtual() * dt;
+  const vmax = VMAX * (P.drs ? 1.08 : 1);
+  if (corre && keys.up) P.v += ACC * (P.drs ? 1.25 : 1) * (1 - 0.55 * v / vmax) * dt;
+  else if (corre && keys.down) P.v -= BRK * freioDe(P) * dt;
   else P.v -= DRAG * (corre ? 1 : 2.5) * dt;
   if (fora) { if (P.v > 20) P.v -= 32 * dt; ddot += (Math.random() - 0.5) * 3; }
   if (!corre) ddot += (clamp(P.d, -6, 6) - P.d) * 1.5;
-  P.v = clamp(P.v, 0, VMAX);
+  P.v = clamp(P.v, 0, Math.min(vmax, limiteSC(P)));
   P.d += ddot * dt; P.ddot = ddot;
   const lim = dentroTunel(P.dist) ? TUNEL_W - 1.1 : WALL;
-  if (Math.abs(P.d) > lim) { P.d = Math.sign(P.d) * lim; P.ddot = 0; if (P.v > 12) { P.v *= 0.55; batida(); } }
-  P.dist += P.v * dt; P.fora = fora; P.grip = Math.abs(o.k * v * v * cfAtual()) / STEER;
+  if (Math.abs(P.d) > lim) { P.d = Math.sign(P.d) * lim; P.ddot = 0; if (P.v > 12) { if (P.v > 45) bateuForte(P); P.v *= 0.55; batida(); } }
+  P.dist += P.v * dt; P.fora = fora; P.grip = Math.abs(o.k * v * v * cf) / STEER;
 }
 function aiUpdate(c, dt) {
-  let alvo = c.vmax; const cf = cfAtual(), brk = AI_BRK * freioAtual();
+  if (c.pit) { pitUpdate(c, dt); return; }
+  if (c.batido > 0) { c.batido -= dt; c.v = 0; c.ddot = 0; if (c.batido <= 0) c.d = clamp(c.d, -HW + 1.3, HW - 1.3); return; }
+  let alvo = Math.min(c.vmax * (c.drs ? 1.05 : 1), limiteSC(c)); const cf = cfDe(c), brk = AI_BRK * freioDe(c);
   for (let a = 0; a <= 160; a += 10) {
     const k = Math.max(1e-4, Math.abs(kAt(c.dist + a)));
     const vs = Math.sqrt(STEER / (cf * k)) * 0.92;
@@ -71,6 +74,7 @@ function aiUpdate(c, dt) {
 function colisoes() {
   for (let i = 0; i < carros.length; i++) for (let j = i + 1; j < carros.length; j++) {
     const a = carros[i], b = carros[j];
+    if (a.pit || b.pit) continue;
     let fr = a, tr = b; if (b.dist > a.dist) { fr = b; tr = a; }
     if (fr.dist - tr.dist < 4.9 && Math.abs(fr.d - tr.d) < 1.9) {
       if (tr.v > fr.v) tr.v = fr.v * 0.92;
@@ -120,7 +124,7 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), alvoPos = new
 let camIniciada = false, camYaw = 0, retroOn = salvo.retro !== false;
 const camRet = new THREE.PerspectiveCamera(48, 3.2, 0.3, 7000);
 function retroRect() {
-  if (!retroOn || !(state === 'corrida' || state === 'pausa' || (state === 'fim' && fimT < 2.2)) || keys.tras) return null;
+  if (!retroOn || !(state === 'corrida' || state === 'pausa' || (state === 'fim' && fimT < 1.3)) || keys.tras) return null;
   const w = Math.round(clamp(innerWidth * (innerHeight < 520 ? 0.24 : 0.3), 120, 300)), h = Math.round(w / 3.2), top = Math.round($('hud').getBoundingClientRect().bottom) + 10;
   return { x: Math.round((innerWidth - w) / 2), y: top, w, h };
 }
@@ -138,6 +142,7 @@ function trocarRetro() { retroOn = !retroOn; salvo.retro = retroOn; salvar(); $(
 function cameraUpdate(dt) {
   const c = P; if (!c) return;
   if (cerimonia) { cameraPodio(dt); return; }
+  if (replay) { cameraReplay(); return; }
   const p = c.mesh.position, fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
   const cab = c.mesh.userData.cabeca;
   if (state === 'menu') {

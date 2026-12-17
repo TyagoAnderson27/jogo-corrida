@@ -14,6 +14,12 @@ const FRASES = {
   chuva: ['Começou a chover! Cuidado nas curvas!', 'Chuva na pista! Atenção, pilotos!', 'Olha a chuva chegando! A pista vai ficar escorregadia!'],
   parou: ['A chuva parou! A pista vai secando aos poucos.', 'Parou de chover! Hora de acelerar de novo!'],
   tunel: ['Entrando no túnel!', 'Lá vai pelo túnel, a toda velocidade!', 'Escuridão no túnel, e o motor ecoa!'],
+  box: ['Vai para os boxes!', 'Parada nos boxes! Troca de pneus!', 'Chamado para o box!'],
+  pneu: ['Os pneus estão no fim!', 'Pneus gastos! Hora de parar?', 'Está escorregando muito, os pneus acabaram!'],
+  drs: ['Asa aberta! DRS ligado!', 'Abriu o DRS, vai tentar passar!'],
+  safety: ['Safety car na pista! Ninguém ultrapassa!', 'Bandeira amarela! Entra o safety car!'],
+  relargada: ['Relargada! Valendo de novo!', 'Saiu o safety car! Relargada!'],
+  batidaRival: ['Batida! Um carro ficou no muro!', 'Acidente na pista! Carro parado no muro!'],
   batida: ['Ih, encostou no muro!', 'Toque forte!', 'Opa! Bateu!'],
   vitoria: ['Vitória! Que pilotagem em {pista}!', 'Vitória! {quem} vence em {pista}!', 'Que corrida! Vitória de {quem}!', 'Bandeirada! E a vitória é de {quem}!'],
   podio: ['Bandeirada! {quem} termina em {ord} e sobe no pódio!', 'Pódio garantido! {ord} lugar em {pista}!'],
@@ -46,7 +52,7 @@ function nomeVoz(v) {
 }
 // tom de cada momento: animado nas ultrapassagens e na vitória, mais calmo nos comentários
 const TOM = { largada: [1.18, 1.12], ultrapassou: [1.2, 1.12], lider: [1.2, 1.15], vitoria: [1.12, 1.15], ultima: [1.15, 1.1],
-  recorde: [1.18, 1.1], chuva: [1.12, 1.05], podio: [1.1, 1.08], perdeu: [1.05, 0.95], parou: [1.02, 1.0], batida: [1.15, 1.05], grid: [1.05, 1.0], fim: [1.02, 1.0], tunel: [1.12, 1.05] };
+  recorde: [1.18, 1.1], chuva: [1.12, 1.05], podio: [1.1, 1.08], perdeu: [1.05, 0.95], parou: [1.02, 1.0], batida: [1.15, 1.05], grid: [1.05, 1.0], fim: [1.02, 1.0], tunel: [1.12, 1.05], safety: [1.15, 1.08], relargada: [1.2, 1.12], batidaRival: [1.18, 1.08], drs: [1.15, 1.08] };
 
 // prioridade: 3 = importante (largada, vitória), 2 = ultrapassagem/chuva, 1 = comentário (batida, perdeu posição)
 function narrar(tipo, dados = {}, prio = 2) {
@@ -91,6 +97,9 @@ const FALAS_GRAVAR = [
   ['parou', 'Parou de chover', 'A chuva parou! Pode acelerar!'],
   ['ultima', 'Última volta', 'Última volta! É agora ou nunca!'],
   ['tunel', 'Túnel (Mônaco)', 'Entrando no túnel!'],
+  ['box', 'Boxes', 'Parada nos boxes!'],
+  ['safety', 'Safety car', 'Safety car na pista!'],
+  ['relargada', 'Relargada', 'Relargada! Valendo!'],
   ['vitoria', 'Vitória', 'Vitória! Que corrida!'],
   ['podio', 'Pódio', 'Subiu no pódio! Muito bem!'],
   ['fim', 'Chegada (fora do pódio)', 'Bandeirada! Bora de novo?'],

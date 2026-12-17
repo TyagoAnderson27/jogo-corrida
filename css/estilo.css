@@ -90,6 +90,24 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 @keyframes pula{to{transform:translateY(-8px) scale(1.06)}}
 @media (prefers-reduced-motion:reduce){.trofeu{animation:none}}
 .mus-arq{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:13px;text-transform:none;letter-spacing:0}
+.estrat{position:fixed;left:12px;top:calc(76px + env(safe-area-inset-top));display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 170px)}
+.estrat[hidden],.hud[hidden]+.estrat{display:none}
+.tag{pointer-events:auto;padding:7px 11px;border-radius:10px;background:rgba(8,12,24,.72);border:1px solid rgba(255,255,255,.15);font-size:13px;font-weight:900;font-style:italic;letter-spacing:.03em;opacity:.55}
+.tag.pode{opacity:1;border-color:#3ddc84;color:#7dff9a;animation:pisca 1s steps(2) infinite}
+.tag.on{opacity:1;background:#1f5bff;border-color:#8fb4ff;color:#fff}
+.tag.sc{opacity:1;background:#f5c400;color:#111;border-color:#fff3a0;animation:pisca 1s steps(2) infinite}
+@keyframes pisca{50%{filter:brightness(1.5)}}
+@media (prefers-reduced-motion:reduce){.tag.pode,.tag.sc{animation:none}}
+.box-esc{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 32px));background:rgba(14,18,34,.92);border:1px solid rgba(255,255,255,.15);border-radius:18px;padding:14px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.pneus{display:flex;gap:8px;margin-top:10px}
+.pneus button{flex:1;padding:12px 6px;border-radius:14px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.18);font-weight:900;font-style:italic;font-size:15px}
+.pneus button i{display:block;width:34px;height:34px;margin:0 auto 6px;border-radius:50%;border:7px solid #111;box-shadow:0 0 0 2px rgba(255,255,255,.2)}
+.pneus button small{display:block;font-size:11px;font-weight:600;font-style:normal;opacity:.75;margin-top:3px}
+.pneus button.sug{border-color:#ffd400;background:rgba(255,212,0,.14)}
+.pneus button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.rep-tag{position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px;background:rgba(200,0,0,.85);padding:8px 10px 8px 14px;border-radius:12px;font-style:italic}
+.rep-tag button{pointer-events:auto;padding:6px 12px;border-radius:9px;background:rgba(0,0,0,.35);font-weight:800}
+.mini{font-size:11px;opacity:.7;text-transform:none;letter-spacing:0}
 .cerim{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(440px,calc(100% - 32px));background:rgba(14,18,34,.85);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px 16px 14px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.45)}
 .cerim-tit{font-weight:900;font-style:italic;font-size:20px;letter-spacing:.03em}
 .cerim-lista{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-weight:800;font-size:15px}

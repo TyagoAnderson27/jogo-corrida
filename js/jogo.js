@@ -10,6 +10,7 @@ function acenderLuzes(n) { [...$('luzes').children].forEach((el, i) => el.classL
 function update(dt) {
   shake = Math.max(0, shake - dt * 2.5);
   if (state === 'pausa' || state === 'menu') return;
+  if (replay) { fimT += dt; replayUpdate(dt); return; }
   if (cerimonia) { fimT += dt; podioUpdate(dt); return; }
   if (state === 'largada') {
     luzT += dt; const on = Math.min(5, Math.floor(luzT / 0.8));
@@ -25,13 +26,15 @@ function update(dt) {
   playerUpdate(dt, corre);
   for (const c of carros) if (c !== P) aiUpdate(c, dt);
   colisoes();
+  if (corre) { estrategiaUpdate(dt); fantasmaGravar(dt); }
+  if (corre || (state === 'fim' && fimT < 1.3)) replayGravar(dt);
   if (corre && !tunelNarrado && dentroTunel(P.dist)) { tunelNarrado = true; narrar('tunel', {}, 2); }
   if (corre) {
     const k = Math.floor(progresso(P) / L);
     if (k > lapIdx) {
       lapIdx = k;
       if (k >= 1) {
-        const lt = raceTime - lapStart; lapStart = raceTime;
+        const lt = raceTime - lapStart; lapStart = raceTime; fantasmaVolta(lt);
         const rec = recAtual(), recorde = lt < (rec.volta || Infinity);
         if (recorde) { rec.volta = lt; salvar(); }
         if (lt < bestRace) bestRace = lt;
@@ -43,10 +46,10 @@ function update(dt) {
       }
     }
   }
-  if (state === 'fim') { fimT += dt; if (fimT > 2.2 && $('fim').hidden) iniciarCerimonia(); }
+  if (state === 'fim') { fimT += dt; if (fimT > 1.3 && !replay && !cerimonia && $('fim').hidden) iniciarReplay(); }
 }
 function terminar() {
-  state = 'fim'; fimT = 0;
+  state = 'fim'; fimT = 0; repFim = repRelogio; encerrarSafetyCar(); $('boxEsc').hidden = true; P.drs = false;
   const lista = carros.map(c => ({ nome: c.nome, p: progresso(c), eu: c === P, c })).sort((a, b) => b.p - a.p);
   const pos = lista.findIndex(l => l.eu) + 1;
   const rec = recAtual(), recPos = pos < (rec.pos || 99); if (recPos) rec.pos = pos; salvar();
@@ -88,6 +91,7 @@ function atualizarHud() {
   else if (state === 'corrida' && pos > posAnt && raceTime > 4) narrar('perdeu', { pos }, 1);
   posAnt = pos;
   setTxt('hMarcha', 'Marcha ' + marchaDe(P.v));
+  estrategiaHud();
   desenharMapa();
 }
 
@@ -168,7 +172,7 @@ function desenharPreview() {
 function trocarPista(i) {
   fecharCerimonia();
   PI_ATUAL = (i + PISTAS.length) % PISTAS.length; salvar();
-  construirPista(PI_ATUAL); prepararMapa(); montarPlacas(cfg.nome, cfg.num, cfg.cor); montarGrid();
+  construirPista(PI_ATUAL); prepararMapa(); montarPlacas(cfg.nome, cfg.num, cfg.cor); montarBox(cfg.cor, cfg.cor2); montarGrid();
   const p = PISTA;
   $('pNome').textContent = `${PI_ATUAL + 1}. ${p.nome}`;
   $('pDesc').textContent = `${p.pais} · ${(L / 1000).toFixed(1)} km · ${TEMPO_TXT[p.ceu]}`;
@@ -179,6 +183,7 @@ function iniciar() {
   cfg.nome = $('iNome').value.trim().slice(0, 14); cfg.num = clamp(parseInt($('iNum').value, 10) || 7, 1, 99); salvar();
   fecharCerimonia(); audioInit(); montarPlacas(cfg.nome, cfg.num, cfg.cor); montarGrid(); tunelNarrado = false;
   LAPS = cfg.voltas; $('hVoltas').textContent = '/' + LAPS; climaNovo();
+  pneusLargada(); montarBox(cfg.cor, cfg.cor2); safetyCarLargada(); fantasmaLargada(); replayLargada(); $('boxEsc').hidden = true;
   lapIdx = -1; raceTime = 0; lapStart = 0; bestRace = Infinity; resultado = null; camIniciada = false;
   luzT = 0; luzOn = 0; luzHold = 0.5 + Math.random(); acenderLuzes(0);
   for (const k in keys) keys[k] = false; hudCache = {}; posAnt = 8; marchaAnt = 1; giroLargada = 0.22;
@@ -188,7 +193,7 @@ function iniciar() {
   if (toque && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
 }
 function irMenu() {
-  fecharCerimonia(); state = 'menu'; montarGrid(); chuvaPlano = null; calarNarrador();
+  fecharCerimonia(); encerrarSafetyCar(); replayLargada(); $('boxEsc').hidden = true; if (fantasma) fantasma.visible = false; state = 'menu'; montarGrid(); chuvaPlano = null; calarNarrador();
   for (const id of ['fim', 'pausa', 'hud', 'mapa', 'luzes', 'ctl']) $(id).hidden = true;
   acenderLuzes(0); $('menu').hidden = false; mostrarRecordes();
 }
@@ -204,6 +209,10 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP' || e.code === 'Escape') { state === 'pausa' ? continuar() : pausar(); }
   if (e.code === 'KeyC' && state !== 'menu') trocarCamera();
   if (e.code === 'KeyR' && state !== 'menu') trocarRetro();
+  if (e.code === 'KeyB') pedirBox();
+  if (e.code === 'KeyE') abrirDrs();
+  if (e.code === 'KeyG' && state !== 'menu') trocarFantasma();
+  if (!$('boxEsc').hidden && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) escolherPneu(['macio', 'duro', 'chuva'][+e.code.slice(5) - 1]);
 });
 addEventListener('keyup', e => { const k = MAPA[e.code]; if (k) { keys[k] = false; e.preventDefault(); } });
 for (const b of document.querySelectorAll('.ctl button')) {
@@ -217,6 +226,9 @@ $('bGo').onclick = () => { modoCamp = false; iniciar(); };
 $('bDeNovo').onclick = () => { if (modoCamp) correrCamp(); else iniciar(); };
 $('bMenu').onclick = irMenu;
 $('bCerOk').onclick = verResultado;
+$('bRepPula').onclick = pularReplay;
+$('bBox').onclick = pedirBox; $('bDrs').onclick = abrirDrs;
+for (const b of $('boxEsc').querySelectorAll('button')) b.onclick = () => escolherPneu(b.dataset.p);
 $('bCamp').onclick = correrCamp;
 $('bCampNovo').onclick = () => { if (confirm('Apagar o campeonato atual e começar do zero?')) { delete salvo.camp; salvar(); mostrarRecordes(); } };
 $('bPausa').onclick = pausar; $('bVoltar').onclick = continuar; $('bSair').onclick = irMenu; $('bCam').onclick = trocarCamera; $('bRet').onclick = trocarRetro;
@@ -257,6 +269,10 @@ function chipsMenu(id, chave, ler, depois) {
 function textoSub() { $('subMenu').textContent = `22 pistas · 8 carros · ${cfg.voltas} voltas`; }
 chipsMenu('voltasChips', 'voltas', b => +b.dataset.v, textoSub); textoSub();
 chipsMenu('climaChips', 'clima', b => b.dataset.c);
+for (const b of $('fanChips').children) {
+  b.setAttribute('aria-pressed', (b.dataset.f === 'on') === fantasmaOn);
+  b.onclick = () => { fantasmaOn = b.dataset.f === 'on'; salvo.fantasmaOn = fantasmaOn; salvar(); [...$('fanChips').children].forEach(x => x.setAttribute('aria-pressed', x === b)); };
+}
 function listarVozes() {
   const sel = $('narVoz'); sel.innerHTML = '';
   const n = Object.keys(vozGravada).length;
@@ -295,7 +311,8 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta());
   update(dt);
   const pdt = state === 'pausa' ? 0 : dt;
-  if (!cerimonia) for (const c of carros) poseCar(c, pdt);
+  if (!cerimonia && !replay) for (const c of carros) poseCar(c, pdt);
+  fantasmaUpdate();
   // escurece aos poucos ao entrar no túnel (a câmera fica uns metros atrás do carro)
   tunelF += ((!cerimonia && P && state !== 'menu' && dentroTunel(P.dist - (camModo === 'onboard' ? 0 : 6)) ? 1 : 0) - tunelF) * Math.min(1, dt * 4);
   poeiraUpdate(pdt);

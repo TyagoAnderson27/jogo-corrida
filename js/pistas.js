@@ -43,14 +43,16 @@ function raio3(a, b, c) {
   const area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
   return area < 1e-12 ? 1e9 : ab * bc * ca / (4 * area);
 }
+// Traçados maiores: cada pista fica ~50% mais longa e ganha uma série extra de curvinhas.
+const TRACADO = 1.5, CURVINHAS = 0.05;
 function gerarTracado(p) {
-  const M = 480;
+  const M = 480, H = [...p.h, CURVINHAS];
   for (let tent = 0; tent < 12; tent++) {
-    const amp = Math.pow(0.85, tent), r = rng(p.seed * 7919 + 17), ph = p.h.map(() => r() * Math.PI * 2);
+    const amp = Math.pow(0.85, tent), r = rng(p.seed * 7919 + 17), ph = H.map(() => r() * Math.PI * 2);
     let pts = [];
     for (let i = 0; i < M; i++) {
       const t = i / M * Math.PI * 2; let rr = 1;
-      p.h.forEach((a, k) => rr += a * amp * Math.cos((k + 2) * t + ph[k]));
+      H.forEach((a, k) => rr += a * amp * Math.cos((k + 2) * t + ph[k]));
       pts.push([Math.cos(t) * rr * (p.ax || 1), Math.sin(t) * rr]);
     }
     for (const [ang, frac] of (p.cuts || [])) {
@@ -62,8 +64,8 @@ function gerarTracado(p) {
     for (let it = 0; it < 25; it++) pts = pts.map((q, i) => { const a = pts[(i - 1 + M) % M], b = pts[(i + 1) % M]; return [q[0] * 0.5 + (a[0] + b[0]) * 0.25, q[1] * 0.5 + (a[1] + b[1]) * 0.25]; });
     let rmin = 1e9, len = 0;
     for (let i = 0; i < M; i++) { rmin = Math.min(rmin, raio3(pts[(i - 4 + M) % M], pts[i], pts[(i + 4) % M])); const b = pts[(i + 1) % M]; len += Math.hypot(b[0] - pts[i][0], b[1] - pts[i][1]); }
-    let esc = Math.max((p.rmin || 30) / rmin, (p.min || 2000) / len);
-    for (let tentEsc = 0; tentEsc < 5 && len * esc <= 5600; tentEsc++, esc *= 1.15) {
+    let esc = Math.max((p.rmin || 30) / rmin, (p.min || 2000) * TRACADO / len);
+    for (let tentEsc = 0; tentEsc < 5 && len * esc <= 8000; tentEsc++, esc *= 1.15) {
       const q = pts.map(v => [v[0] * esc, v[1] * esc]), step = len * esc / M, sep = Math.ceil(170 / step);
       let ok = true;
       fora: for (let i = 0; i < M; i += 2) for (let j = i + sep; j < M; j += 2) {
@@ -273,6 +275,7 @@ function construirPista(idx) {
     wall(-WALL - 1.2, h, 6, mat, i => !(K[i] < -1 / (WALL + 10)));
   }
   if (p.tunel) construirTunel(noite);
+  construirBoxes();
   // largada quadriculada e grid
   {
     const t = canvasTex(64, 256, (g, w, h) => { const c = 16; for (let y = 0; y < h; y += c) for (let x = 0; x < w; x += c) { g.fillStyle = ((x + y) / c) % 2 ? '#111' : '#f5f5f5'; g.fillRect(x, y, c, c); } });

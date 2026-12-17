@@ -39,6 +39,8 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 const scene = new THREE.Scene();
 const salvo = JSON.parse(localStorage.getItem('turbogp3d') || '{}');
 if (!salvo.rec) salvo.rec = {};
+// as pistas ficaram maiores: os tempos de volta antigos não valem mais (posições e vitórias continuam)
+if (!salvo.tracado2) { for (const k in salvo.rec) delete salvo.rec[k].volta; delete salvo.fantasma; salvo.tracado2 = true; }
 scene.fog = new THREE.Fog('#bcdcf7', 250, 1500);
 const camera = new THREE.PerspectiveCamera(65, 1, 0.3, 7000);
 const hemi = new THREE.HemisphereLight('#dceeff', '#4c7a3d', 1.1);
