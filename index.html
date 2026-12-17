@@ -120,6 +120,12 @@
   </div>
 </section>
 
+<div class="cerim" id="cerim" hidden>
+  <div class="cerim-tit">🏆 PÓDIO · <span id="cerPista"></span></div>
+  <ol class="cerim-lista" id="cerLista"></ol>
+  <button class="btn-go" id="bCerOk" type="button">VER RESULTADO ▶</button>
+</div>
+
 <section class="tela" id="fim" hidden>
   <div class="card">
     <div class="titulo-fim" id="tFim">Bandeirada! 🏁</div>
@@ -154,7 +160,7 @@ document.getElementById('bInstalar').onclick = function () {
 // Carrega o Three.js e depois os arquivos do jogo, em ordem.
 import * as THREE from 'three';
 window.THREE = THREE;
-for (const nome of ['base', 'pistas', 'carro', 'corrida', 'clima', 'som', 'narrador', 'jogo']) {
+for (const nome of ['base', 'pistas', 'carro', 'corrida', 'clima', 'som', 'narrador', 'podio', 'jogo']) {
   await new Promise((ok, falha) => {
     const s = document.createElement('script');
     s.src = `js/${nome}.js`; s.onload = ok; s.onerror = () => falha(new Error('Não carregou js/' + nome + '.js'));
