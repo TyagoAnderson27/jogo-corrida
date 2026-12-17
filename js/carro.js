@@ -191,7 +191,7 @@ function makeCar(cor, num, cor2 = '#f2f2f2') {
   for (const s of [-1, 1]) { const n2 = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), dm); n2.position.set(s * 0.594, 0.82, -2.22); n2.rotation.y = s * Math.PI / 2; n2.userData.fica = true; g.add(n2); }
 
   juntarPecas(g);
-  g.userData = { rodas, luzMat, luzChuva, brilhoMat, brilhoChuva, cabeca: [helmet, viseira], cor };
+  g.userData = { rodas, luzMat, luzChuva, brilhoMat, brilhoChuva, cabeca: [helmet, viseira], cor, cor2 };
   return g;
 }
 

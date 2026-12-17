@@ -10,7 +10,7 @@ const PISTAS = [
   { id: 'jeddah', nome: 'Jeddah', pais: 'Arábia Saudita', desc: 'Rua veloz à noite, na beira do mar', seed: 53, h: [.08, .06, .12, .06], ax: 2.2, rmin: 34, min: 3000, ceu: 'noite', chao: 'areia', cen: 'cidade', mar: 0, palmas: 80, alto: 40 },
   { id: 'miami', nome: 'Miami', pais: 'Estados Unidos', desc: 'Palmeiras, mar e fim de tarde', seed: 67, h: [.18, .15, .06], ax: 1.4, cuts: [[90, .75]], ceu: 'tarde', chao: 'grama', cen: 'parque', mar: 180, palmas: 160, skyline: 1, arvores: 120 },
   { id: 'montreal', nome: 'Montreal', pais: 'Canadá', desc: 'Ilha com retas longas', seed: 71, h: [.10, .10, .04], ax: 2.0, cuts: [[90, .85], [270, .85]], ceu: 'dia', chao: 'grama', cen: 'parque', mar: 90 },
-  { id: 'monaco', nome: 'Mônaco', pais: 'Mônaco', desc: 'Rua estreita, curvas lentas e iates', seed: 83, h: [.16, .12, .09, .05], ax: 1.2, rmin: 22, min: 1800, ceu: 'dia', chao: 'grama', cen: 'cidade', mar: 270, alto: 60 },
+  { id: 'monaco', nome: 'Mônaco', pais: 'Mônaco', desc: 'Rua estreita, túnel, curvas lentas e iates', seed: 83, h: [.16, .12, .09, .05], ax: 1.2, rmin: 22, min: 1800, ceu: 'dia', chao: 'grama', cen: 'cidade', mar: 270, alto: 60, tunel: 1 },
   { id: 'barcelona', nome: 'Barcelona', pais: 'Espanha', desc: 'Sol forte e morros ao fundo', seed: 97, h: [.20, .10, .08], ax: 1.3, cuts: [[270, .8]], ceu: 'dia', chao: 'seca', cen: 'parque', montanha: 1 },
   { id: 'spielberg', nome: 'Spielberg', pais: 'Áustria', desc: 'Pista curtinha no meio dos Alpes', seed: 101, h: [.30, .06], ax: 1.2, cuts: [[0, .8]], min: 1600, ceu: 'dia', chao: 'grama', cen: 'parque', montanha: 1 },
   { id: 'silverstone', nome: 'Silverstone', pais: 'Inglaterra', desc: 'Curvas de alta, céu nublado', seed: 113, h: [.14, .16, .10], ax: 1.25, min: 3000, rmin: 34, ceu: 'nublado', chao: 'grama', cen: 'parque' },
@@ -81,6 +81,9 @@ const N = 1600;
 const PX = new Float32Array(N), PZ = new Float32Array(N), TX = new Float32Array(N), TZ = new Float32Array(N), K = new Float32Array(N);
 const curvaPerto = new Uint8Array(N);
 let L = 1, DS = 1, pg = null, TEMA = null, PISTA = null, EXT = 500;
+// túnel (só em pistas com tunel: 1): trecho [s0, s1] coberto, com paredes em ±TUNEL_W
+let TUNEL = null; const TUNEL_W = HW + 3, TUNEL_H = 7.5;
+function dentroTunel(s) { if (!TUNEL) return false; s = ((s % L) + L) % L; return s > TUNEL.s0 && s < TUNEL.s1; }
 const gantryLuzes = [];
 const tmpS = {};
 function sample(s, o = tmpS) {
@@ -173,7 +176,7 @@ let asfaltoMat = null;
 function construirPista(idx) {
   limparPista();
   PISTA = PISTAS[idx]; TEMA = TEMAS[PISTA.ceu]; const p = PISTA, T = TEMA, noite = p.ceu === 'noite';
-  pg = new THREE.Group(); scene.add(pg); gantryLuzes.length = 0;
+  pg = new THREE.Group(); scene.add(pg); gantryLuzes.length = 0; TUNEL = null;
   calcularTracado(gerarTracado(p));
 
   // luz e neblina
@@ -269,6 +272,7 @@ function construirPista(idx) {
     wall(WALL + 1.2, h, 6, mat, i => !(K[i] > 1 / (WALL + 10)));
     wall(-WALL - 1.2, h, 6, mat, i => !(K[i] < -1 / (WALL + 10)));
   }
+  if (p.tunel) construirTunel(noite);
   // largada quadriculada e grid
   {
     const t = canvasTex(64, 256, (g, w, h) => { const c = 16; for (let y = 0; y < h; y += c) for (let x = 0; x < w; x += c) { g.fillStyle = ((x + y) / c) % 2 ? '#111' : '#f5f5f5'; g.fillRect(x, y, c, c); } });
@@ -386,6 +390,60 @@ function construirPista(idx) {
       const d = p.montanha ? EXT + 500 + r() * 500 : EXT + 1300 + r() * 500, h = p.montanha ? 220 + r() * 280 : 110 + r() * 150;
       const mm = new THREE.Mesh(new THREE.ConeGeometry(260 + r() * 200, h, 9), mont); mm.position.set(Math.cos(a) * d, h / 2 - 5, Math.sin(a) * d); mm.rotation.y = r() * 3; pg.add(mm);
     }
+  }
+}
+
+// Túnel: procura o trecho mais reto longe da largada e cobre com paredes, teto e luzes.
+function construirTunel(noite) {
+  const W = Math.round(Math.min(260, L * 0.12) / DS);
+  let melhor = -1, melhorK = 1e9;
+  for (let b = Math.round(0.3 * N); b < Math.round(0.75 * N) - W; b += 4) {
+    let m = 0; for (let w = 0; w < W; w += 2) m = Math.max(m, Math.abs(K[b + w]));
+    if (m < melhorK) { melhorK = m; melhor = b; }
+  }
+  if (melhor < 0) return;
+  const i0 = melhor, i1 = melhor + W, dentro = i => i >= i0 && i < i1;
+  TUNEL = { i0, i1, s0: i0 * DS, s1: i1 * DS };
+  const TW = TUNEL_W, TH = TUNEL_H, FORA = TW + 1.6;
+  // azulejos claros com faixa escura embaixo, como nos túneis de rua
+  const azulejo = canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#d9dcd6'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 2;
+    for (let y = 0; y <= h; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    for (let x = 0; x <= w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    g.fillStyle = '#3a3f46'; g.fillRect(0, h - 18, w, 18); g.fillStyle = '#f5c400'; g.fillRect(0, h - 22, w, 4);
+  }, true);
+  const paredeMat = new THREE.MeshStandardMaterial({ map: azulejo, roughness: 0.6, side: THREE.DoubleSide });
+  wall(TW, TH, 4, paredeMat, dentro); wall(-TW, TH, 4, paredeMat, dentro);
+  const conc = new THREE.MeshStandardMaterial({ color: '#8c8a84', roughness: 0.95, side: THREE.DoubleSide });
+  wall(FORA, TH + 1.2, 6, conc, dentro); wall(-FORA, TH + 1.2, 6, conc, dentro);
+  const tetoMat = new THREE.MeshStandardMaterial({ color: '#2c2f35', roughness: 0.9, side: THREE.DoubleSide });
+  ribbon(-TW, TW, TH, 10, tetoMat, dentro).castShadow = true;
+  const topo = ribbon(-FORA, FORA, TH + 1.2, 10, new THREE.MeshLambertMaterial({ color: '#6f9a5a', side: THREE.DoubleSide }), dentro); topo.castShadow = true;
+  // calçada nas laterais
+  const calc = new THREE.MeshStandardMaterial({ color: '#9a9ca0', roughness: 0.9, ...off(-3) });
+  ribbon(HW + 0.4, TW, 0.1, 10, calc, dentro); ribbon(-TW, -HW - 0.4, 0.1, 10, calc, dentro);
+  // luzes no teto (duas fileiras) e na parede
+  const luzes = [], faixas = [];
+  for (let s = TUNEL.s0 + 3; s < TUNEL.s1 - 2; s += 7) {
+    const o = sample(s, {}), ry = Math.atan2(o.tx, o.tz);
+    for (const d of [-4.5, 4.5]) luzes.push({ x: o.x + o.tz * d, z: o.z - o.tx * d, y: TH - 0.12, ry, sx: 1, sy: 1, sz: 1 });
+    for (const d of [-TW + 0.05, TW - 0.05]) faixas.push({ x: o.x + o.tz * d, z: o.z - o.tx * d, y: 1.6, ry, sx: 1, sy: 1, sz: 1 });
+  }
+  instancias(new THREE.BoxGeometry(0.5, 0.15, 3.2), new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: '#ffd89a', emissiveIntensity: 2.6 }), luzes);
+  instancias(new THREE.BoxGeometry(0.12, 0.18, 1.4), new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#bfe3ff', emissiveIntensity: 1.6 }), faixas);
+  // fachadas na entrada e na saída
+  const facMat = new THREE.MeshStandardMaterial({ color: '#b9b2a4', roughness: 0.85 });
+  for (const [s, rot] of [[TUNEL.s0, Math.PI], [TUNEL.s1, 0]]) {
+    const grp = new THREE.Group();
+    const fac = new THREE.Mesh(new THREE.BoxGeometry(FORA * 2 + 2, 2.2, 1.2), facMat); fac.position.y = TH + 0.6; fac.castShadow = true; grp.add(fac);
+    for (const x of [-1, 1]) { const col = new THREE.Mesh(new THREE.BoxGeometry(1.6, TH + 1.7, 1.2), facMat); col.position.set(x * (FORA + 0.2), (TH + 1.7) / 2, 0); grp.add(col); }
+    if (rot) {
+      const t = placaTex('TÚNEL', '#16181d', '#ffd400');
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.7), new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: noite ? 0.8 : 0.15 }));
+      pl.position.set(0, TH + 0.6, 0.62); grp.add(pl);
+    }
+    place(grp, s, 0, rot); pg.add(grp);
   }
 }
 

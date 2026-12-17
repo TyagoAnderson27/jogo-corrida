@@ -91,9 +91,13 @@ let marchaAnt = 1, torcidaExtra = 0, giroLargada = 0.22;
 function somTick(dt) {
   if (!ac) return;
   alvo(A.master.gain, mudo ? 0 : 0.9 * (narrando ? 0.7 : 1), 0.12);
-  const ativo = (state === 'corrida' || state === 'fim' || state === 'largada') && P;
+  const ativo = (state === 'corrida' || state === 'fim' || state === 'largada') && P && !cerimonia;
   alvo(A.chuva.g.gain, 0.13 * chuvaI, 0.4);
-  if (!ativo) { for (const g of [A.eng.gain, A.scr.g.gain, A.rumb.g.gain, A.vento.g.gain, A.torc.g.gain, A.zebG.gain, A.rivG.gain, A.turboG.gain, A.agua.g.gain]) alvo(g, 0, 0.08); return; }
+  if (!ativo) {
+    for (const g of [A.eng.gain, A.scr.g.gain, A.rumb.g.gain, A.vento.g.gain, A.zebG.gain, A.rivG.gain, A.turboG.gain, A.agua.g.gain]) alvo(g, 0, 0.08);
+    alvo(A.torc.g.gain, cerimonia ? 0.1 + torcidaExtra : 0, 0.25); torcidaExtra = Math.max(0, torcidaExtra - dt * 0.03); // torcida no pódio
+    return;
+  }
   const v = P.v, g = marchaDe(v), corre = state === 'corrida';
   const acel = (corre || state === 'largada') && keys.up;
   let rpm;
@@ -118,7 +122,7 @@ function somTick(dt) {
   alvo(A.graoF.frequency, f * 3, 0.03); alvo(A.graoG.gain, acel ? 0.14 : 0.06, 0.05);
   alvo(A.resF.frequency, 1300 + rpm * 1800, 0.05);
   alvo(A.engF.frequency, acel ? 2400 + rpm * 5200 : 900 + rpm * 1700, 0.06);
-  alvo(A.eng.gain, acel ? 0.085 + rpm * 0.06 : 0.04 + rpm * 0.025, 0.05);
+  alvo(A.eng.gain, (acel ? 0.085 + rpm * 0.06 : 0.04 + rpm * 0.025) * (1 + 0.6 * tunelF), 0.05); // o túnel ecoa o motor
   alvo(A.turbo.frequency, 2800 + rpm * 4600, 0.2); alvo(A.turboG.gain, (acel ? 0.010 : 0.004) * rpm, 0.25);
   alvo(A.agua.g.gain, 0.09 * molhado * Math.min(1, v / 50), 0.15);
   if (!acel && rpm > 0.55 && v > 25 && Math.random() < 0.08) pipoco(0);

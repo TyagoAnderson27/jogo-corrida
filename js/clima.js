@@ -23,7 +23,7 @@ gotasMesh.frustumCulled = false; gotasMesh.visible = false; scene.add(gotasMesh)
 let quedaT = 0;
 const embrulha = (o, c, B) => c + ((((o - c) % B) + B) % B) - B / 2;
 function gotas(dt) {
-  const n = Math.round(GOTAS * chuvaI); gotasMesh.visible = n > 0; if (!n) return;
+  const n = Math.round(GOTAS * chuvaI * (1 - tunelF)); gotasMesh.visible = n > 0; if (!n) return;
   gGeo.setDrawRange(0, n * 2); quedaT += dt * 30;
   const cp = camera.position;
   for (let i = 0; i < n; i++) {
@@ -70,7 +70,8 @@ function aplicarClima() {
   scene.fog.near = T.fog[0] * (1 - 0.6 * I); scene.fog.far = T.fog[1] * (1 - 0.6 * I);
   corBase.set(T.fogCor || T.hor); corChuva.set(noite ? '#161c28' : '#7d8794');
   scene.fog.color.copy(corBase).lerp(corChuva, 0.7 * I);
-  hemi.intensity = T.hemi[2] * (1 - 0.25 * I); sun.intensity = T.sun[1] * (1 - 0.75 * I);
+  // dentro do túnel o sol some e fica mais escuro
+  hemi.intensity = T.hemi[2] * (1 - 0.25 * I) * (1 - 0.55 * tunelF); sun.intensity = T.sun[1] * (1 - 0.75 * I) * (1 - 0.92 * tunelF);
   if (asfaltoMat) { asfaltoMat.roughness = 0.92 - 0.62 * molhado; asfaltoMat.metalness = 0.25 * molhado; asfaltoMat.color.setScalar(1 - 0.4 * molhado); }
   const nv = Math.round(I * 100) / 100;
   if (nv !== nevoaAnt) { nevoaAnt = nv; $('nevoa').style.opacity = String(nv * (noite ? 0.4 : 0.6)); }

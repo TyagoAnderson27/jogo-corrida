@@ -8,7 +8,7 @@ const cfAtual = () => CF * (1 + 0.5 * molhado), freioAtual = () => 1 - 0.25 * mo
 let state = 'menu', camModo = salvo.cam || 'tv';
 let carros = [], P = null;
 let raceTime = 0, lapStart = 0, lapIdx = -1, bestRace = Infinity, resultado = null;
-let luzT = 0, luzOn = 0, luzHold = 0, fimT = 0, shake = 0, orbita = 0;
+let luzT = 0, luzOn = 0, luzHold = 0, fimT = 0, shake = 0, orbita = 0, tunelF = 0;
 const keys = { left: false, right: false, up: false, down: false, tras: false };
 
 function novoCarro(cor, num, slot, nome, cor2) {
@@ -39,7 +39,8 @@ function playerUpdate(dt, corre) {
   if (!corre) ddot += (clamp(P.d, -6, 6) - P.d) * 1.5;
   P.v = clamp(P.v, 0, VMAX);
   P.d += ddot * dt; P.ddot = ddot;
-  if (Math.abs(P.d) > WALL) { P.d = Math.sign(P.d) * WALL; P.ddot = 0; if (P.v > 12) { P.v *= 0.55; batida(); } }
+  const lim = dentroTunel(P.dist) ? TUNEL_W - 1.1 : WALL;
+  if (Math.abs(P.d) > lim) { P.d = Math.sign(P.d) * lim; P.ddot = 0; if (P.v > 12) { P.v *= 0.55; batida(); } }
   P.dist += P.v * dt; P.fora = fora; P.grip = Math.abs(o.k * v * v * cfAtual()) / STEER;
 }
 function aiUpdate(c, dt) {
@@ -136,6 +137,7 @@ function desenharRetro() {
 function trocarRetro() { retroOn = !retroOn; salvo.retro = retroOn; salvar(); $('bRet').setAttribute('aria-pressed', retroOn); $('bRet').style.opacity = retroOn ? 1 : 0.45; aviso(retroOn ? 'RETROVISOR LIGADO' : 'RETROVISOR DESLIGADO'); }
 function cameraUpdate(dt) {
   const c = P; if (!c) return;
+  if (cerimonia) { cameraPodio(dt); return; }
   const p = c.mesh.position, fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
   const cab = c.mesh.userData.cabeca;
   if (state === 'menu') {

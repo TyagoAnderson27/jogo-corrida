@@ -10,6 +10,7 @@ function acenderLuzes(n) { [...$('luzes').children].forEach((el, i) => el.classL
 function update(dt) {
   shake = Math.max(0, shake - dt * 2.5);
   if (state === 'pausa' || state === 'menu') return;
+  if (cerimonia) { fimT += dt; podioUpdate(dt); return; }
   if (state === 'largada') {
     luzT += dt; const on = Math.min(5, Math.floor(luzT / 0.8));
     if (on > luzOn) { luzOn = on; acenderLuzes(on); beep(440, 0.2); }
@@ -24,6 +25,7 @@ function update(dt) {
   playerUpdate(dt, corre);
   for (const c of carros) if (c !== P) aiUpdate(c, dt);
   colisoes();
+  if (corre && !tunelNarrado && dentroTunel(P.dist)) { tunelNarrado = true; narrar('tunel', {}, 2); }
   if (corre) {
     const k = Math.floor(progresso(P) / L);
     if (k > lapIdx) {
@@ -41,11 +43,11 @@ function update(dt) {
       }
     }
   }
-  if (state === 'fim') { fimT += dt; if (fimT > 2.2 && $('fim').hidden) mostrarFim(); }
+  if (state === 'fim') { fimT += dt; if (fimT > 2.2 && $('fim').hidden) iniciarCerimonia(); }
 }
 function terminar() {
   state = 'fim'; fimT = 0;
-  const lista = carros.map(c => ({ nome: c.nome, p: progresso(c), eu: c === P })).sort((a, b) => b.p - a.p);
+  const lista = carros.map(c => ({ nome: c.nome, p: progresso(c), eu: c === P, c })).sort((a, b) => b.p - a.p);
   const pos = lista.findIndex(l => l.eu) + 1;
   const rec = recAtual(), recPos = pos < (rec.pos || 99); if (recPos) rec.pos = pos; salvar();
   resultado = { lista, pos, tempo: raceTime, recPos, melhor: bestRace, recVolta: bestRace <= (rec.volta || Infinity) };
@@ -68,7 +70,7 @@ function mostrarFim() {
   $('fim').hidden = false; $('ctl').hidden = true; $('bDeNovo').focus();
 }
 
-let hudCache = {}, posAnt = 8;
+let hudCache = {}, posAnt = 8, tunelNarrado = false;
 function mostrarPosicao(pos) {
   const el = $('posGrande'); $('posNum').textContent = 'P' + pos;
   el.querySelector('small').textContent = pos === 1 ? '★ LIDERANDO!' : '▲ ULTRAPASSOU';
@@ -164,6 +166,7 @@ function desenharPreview() {
   g.fillStyle = '#ffd400'; g.beginPath(); g.arc(x0, y0, 4, 0, 7); g.fill();
 }
 function trocarPista(i) {
+  fecharCerimonia();
   PI_ATUAL = (i + PISTAS.length) % PISTAS.length; salvar();
   construirPista(PI_ATUAL); prepararMapa(); montarPlacas(cfg.nome, cfg.num, cfg.cor); montarGrid();
   const p = PISTA;
@@ -174,7 +177,7 @@ function trocarPista(i) {
 }
 function iniciar() {
   cfg.nome = $('iNome').value.trim().slice(0, 14); cfg.num = clamp(parseInt($('iNum').value, 10) || 7, 1, 99); salvar();
-  audioInit(); montarPlacas(cfg.nome, cfg.num, cfg.cor); montarGrid();
+  fecharCerimonia(); audioInit(); montarPlacas(cfg.nome, cfg.num, cfg.cor); montarGrid(); tunelNarrado = false;
   LAPS = cfg.voltas; $('hVoltas').textContent = '/' + LAPS; climaNovo();
   lapIdx = -1; raceTime = 0; lapStart = 0; bestRace = Infinity; resultado = null; camIniciada = false;
   luzT = 0; luzOn = 0; luzHold = 0.5 + Math.random(); acenderLuzes(0);
@@ -185,7 +188,7 @@ function iniciar() {
   if (toque && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
 }
 function irMenu() {
-  state = 'menu'; montarGrid(); chuvaPlano = null; calarNarrador();
+  fecharCerimonia(); state = 'menu'; montarGrid(); chuvaPlano = null; calarNarrador();
   for (const id of ['fim', 'pausa', 'hud', 'mapa', 'luzes', 'ctl']) $(id).hidden = true;
   acenderLuzes(0); $('menu').hidden = false; mostrarRecordes();
 }
@@ -213,6 +216,7 @@ for (const b of document.querySelectorAll('.ctl button')) {
 $('bGo').onclick = () => { modoCamp = false; iniciar(); };
 $('bDeNovo').onclick = () => { if (modoCamp) correrCamp(); else iniciar(); };
 $('bMenu').onclick = irMenu;
+$('bCerOk').onclick = verResultado;
 $('bCamp').onclick = correrCamp;
 $('bCampNovo').onclick = () => { if (confirm('Apagar o campeonato atual e começar do zero?')) { delete salvo.camp; salvar(); mostrarRecordes(); } };
 $('bPausa').onclick = pausar; $('bVoltar').onclick = continuar; $('bSair').onclick = irMenu; $('bCam').onclick = trocarCamera; $('bRet').onclick = trocarRetro;
@@ -291,7 +295,9 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta());
   update(dt);
   const pdt = state === 'pausa' ? 0 : dt;
-  for (const c of carros) poseCar(c, pdt);
+  if (!cerimonia) for (const c of carros) poseCar(c, pdt);
+  // escurece aos poucos ao entrar no túnel (a câmera fica uns metros atrás do carro)
+  tunelF += ((!cerimonia && P && state !== 'menu' && dentroTunel(P.dist - (camModo === 'onboard' ? 0 : 6)) ? 1 : 0) - tunelF) * Math.min(1, dt * 4);
   poeiraUpdate(pdt);
   chuvaUpdate(pdt);
   cameraUpdate(dt);
