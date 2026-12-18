@@ -96,6 +96,8 @@
         <button type="button" data-f="on">Ligado</button><button type="button" data-f="off">Desligado</button>
       </div>
     </div>
+    <div class="vitrine"><canvas id="vitrine" aria-label="Seu carro, em 3D"></canvas><small>↔ arraste para girar</small></div>
+    <div class="campo">Desenho<div class="desenhos" id="desenhos" role="group" aria-label="Desenho da pintura"></div></div>
     <div class="campo">Cor do carro<div class="cores" id="cores" role="group" aria-label="Cor do carro"></div></div>
     <div class="campo">Cor dos detalhes<div class="cores" id="cores2" role="group" aria-label="Cor dos detalhes"></div></div>
     <div class="campo">Música
@@ -180,7 +182,7 @@ document.getElementById('bInstalar').onclick = function () {
 // Carrega o Three.js e depois os arquivos do jogo, em ordem.
 import * as THREE from 'three';
 window.THREE = THREE;
-for (const nome of ['base', 'pistas', 'carro', 'corrida', 'clima', 'som', 'narrador', 'podio', 'estrategia', 'replay', 'jogo']) {
+for (const nome of ['base', 'pistas', 'carro', 'corrida', 'clima', 'som', 'narrador', 'podio', 'estrategia', 'replay', 'vitrine', 'jogo']) {
   await new Promise((ok, falha) => {
     const s = document.createElement('script');
     s.src = `js/${nome}.js`; s.onload = ok; s.onerror = () => falha(new Error('Não carregou js/' + nome + '.js'));
