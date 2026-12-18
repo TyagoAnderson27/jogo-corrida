@@ -1,10 +1,10 @@
 /* Turbo GP 3D — service worker: guarda o jogo no aparelho para abrir sem internet.
    Ao mudar qualquer arquivo do jogo, aumente o número da VERSAO para os aparelhos baixarem de novo. */
-const VERSAO = 'turbogp-v9';
+const VERSAO = 'turbogp-v10';
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const ARQUIVOS = [
   './', 'index.html', 'classico.html', 'manifest.webmanifest', 'css/estilo.css',
-  'js/base.js', 'js/pistas.js', 'js/carro.js', 'js/corrida.js', 'js/clima.js', 'js/som.js', 'js/narrador.js', 'js/podio.js', 'js/estrategia.js', 'js/replay.js', 'js/jogo.js',
+  'js/base.js', 'js/pistas.js', 'js/carro.js', 'js/corrida.js', 'js/clima.js', 'js/som.js', 'js/narrador.js', 'js/podio.js', 'js/estrategia.js', 'js/replay.js', 'js/vitrine.js', 'js/jogo.js', 'img/logo-tf.jpg',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
 ];
 

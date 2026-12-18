@@ -24,18 +24,20 @@ function casco(secs, mat, cx = 0) {
     const a = w / 2, b = h / 2, c = Math.min(w, h) * 0.32, c2 = c * 0.45;
     return [[a - c, b], [-(a - c), b], [-a, b - c], [-a, -b + c2], [-(a - c2), -b], [a - c2, -b], [a, -b + c2], [a, b - c]].map(([x, yy]) => [cx + x, y + yy, z]);
   };
-  const S = secs.map(perfil), n = S.length, pos = [], idx = [];
+  const S = secs.map(perfil), n = S.length, pos = [], idx = [], uv = [];
+  // pintura: as faces de cima leem a parte "vista de cima" do desenho; as dos lados, a parte "vista de lado"
+  const ponto = (p, cima) => { pos.push(...p); uv.push(...(cima ? uvCima(p[0], p[2]) : uvLado(p[2], p[1]))); };
   for (let s = 0; s < 8; s++) {
-    const base = pos.length / 3;
-    for (let i = 0; i < n; i++) pos.push(...S[i][s], ...S[i][(s + 1) % 8]);
+    const base = pos.length / 3, cima = s === 0 || s === 1 || s === 7;
+    for (let i = 0; i < n; i++) { ponto(S[i][s], cima); ponto(S[i][(s + 1) % 8], cima); }
     for (let i = 0; i < n - 1; i++) { const a = base + i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   }
   for (const [i, frente] of [[0, true], [n - 1, false]]) {
     const base = pos.length / 3, [z, , , y] = secs[i];
-    pos.push(cx, y, z); for (const p of S[i]) pos.push(...p);
+    ponto([cx, y, z], false); for (const p of S[i]) ponto(p, false);
     for (let k = 0; k < 8; k++) { const a = base + 1 + k, b = base + 1 + (k + 1) % 8; frente ? idx.push(base, a, b) : idx.push(base, b, a); }
   }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
   return new THREE.Mesh(geo, mat);
 }
 // Peça fina recortada de um desenho visto de lado (pontos [z, y]), com espessura em x.
@@ -65,17 +67,99 @@ function juntarPecas(g) {
   }
   for (const [mat, geos] of grupos) {
     let total = 0; for (const q of geos) total += q.attributes.position.count;
-    const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3); let k = 0;
-    for (const q of geos) { pos.set(q.attributes.position.array, k * 3); nor.set(q.attributes.normal.array, k * 3); k += q.attributes.position.count; q.dispose(); }
+    const comUv = geos.every(q => q.attributes.uv);
+    const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), uv = comUv ? new Float32Array(total * 2) : null; let k = 0;
+    for (const q of geos) { pos.set(q.attributes.position.array, k * 3); nor.set(q.attributes.normal.array, k * 3); if (uv) uv.set(q.attributes.uv.array, k * 2); k += q.attributes.position.count; q.dispose(); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    if (uv) geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m);
   }
 }
 
-// Reflexo de céu para a pintura brilhar (feito uma vez e usado por todos os carros).
-let envCarros = null;
-function reflexoCarros() {
-  if (envCarros) return envCarros;
+/* ================= Desenhos da pintura =================
+   Uma imagem de 1024×256 por pintura: a metade esquerda é o carro visto de cima (x, z),
+   a direita é o carro visto de lado (z, y). O nariz fica à esquerda nas duas. */
+const DESENHOS = [['classico', 'Clássico'], ['flecha', 'Flecha'], ['garras', 'Garras'], ['raio', 'Raio'], ['tigre', 'Tigre'], ['tubarao', 'Tubarão']];
+const PW = 1024, PH = 256;
+const frac = z => (3.2 - z) / 5.8;
+function uvCima(x, z) { return [frac(z) * 0.5, (1 - x) / 2]; }
+function uvLado(z, y) { return [0.5 + frac(z) * 0.5, y / 1.2]; }
+const pxCima = ([x, z]) => [frac(z) * PW / 2, (x + 1) / 2 * PH];
+const pxLado = ([z, y]) => [PW / 2 + frac(z) * PW / 2, (1.2 - y) / 1.2 * PH];
+const espelho = pts => pts.map(([x, z]) => [-x, z]);
+
+function desenharPintura(g, cor, cor2, desenho) {
+  g.fillStyle = cor; g.fillRect(0, 0, PW, PH);
+  const forma = (pts, conv, cr = cor2, contorno = true) => {
+    g.beginPath(); pts.forEach((p, i) => { const [a, b] = conv(p); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.closePath();
+    g.fillStyle = cr; g.fill();
+    if (contorno) { g.lineJoin = 'miter'; g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 3; g.stroke(); }
+  };
+  const cima = (pts, cr, ct) => forma(pts, pxCima, cr, ct), lado = (pts, cr, ct) => forma(pts, pxLado, cr, ct);
+  const ambos = (pts, cr, ct) => { cima(pts, cr, ct); cima(espelho(pts), cr, ct); };
+  const escuro = 'rgba(8,8,12,.9)';
+
+  if (desenho === 'flecha') {
+    // setas em V no bico apontando para a frente
+    for (const zc of [2.7, 2.3, 1.9]) cima([[0, zc], [0.2, zc - 0.24], [0.2, zc - 0.36], [0, zc - 0.12], [-0.2, zc - 0.36], [-0.2, zc - 0.24]]);
+    // ponta de lança no capô do motor
+    cima([[0, 0.45], [0.24, -0.25], [0.07, -0.12], [0.05, -1.9], [-0.05, -1.9], [-0.07, -0.12], [-0.24, -0.25]]);
+    // lâminas afiadas em cima dos pontões
+    ambos([[0.4, 0.66], [0.82, 0.66], [0.52, -1.5]]);
+    // de lado: lança comprida da traseira até o bico, com farpa
+    lado([[3.0, 0.2], [1.3, 0.42], [0.7, 0.58], [-0.6, 0.52], [-2.0, 0.78], [-1.2, 0.42], [-1.9, 0.18], [0.7, 0.32], [1.3, 0.3]]);
+    lado([[0.6, 0.5], [-0.5, 0.46], [0.2, 0.38]], escuro);
+  } else if (desenho === 'garras') {
+    // três arranhões de garra nos lados, cortando o pontão
+    for (const z0 of [0.75, 0.35, -0.05]) lado([[z0, 0.7], [z0 + 0.16, 0.7], [z0 - 0.55, 0.12]]);
+    for (const z0 of [2.4, 2.05]) lado([[z0, 0.36], [z0 + 0.1, 0.36], [z0 - 0.3, 0.12]]);
+    // em cima: arranhões nos pontões e no capô
+    for (const z0 of [0.6, 0.25, -0.1]) ambos([[0.34, z0], [0.34, z0 + 0.16], [0.86, z0 - 0.5]]);
+    for (const z0 of [0.2, -0.25, -0.7]) cima([[-0.16, z0], [-0.16, z0 + 0.12], [0.16, z0 - 0.35]], escuro);
+    cima([[0, 2.95], [0.09, 2.2], [0, 1.2], [-0.09, 2.2]]);
+  } else if (desenho === 'raio') {
+    // raio em zigue-zague no lado inteiro
+    lado([[3.0, 0.26], [1.6, 0.5], [1.25, 0.4], [0.2, 0.66], [-0.15, 0.52], [-2.1, 0.82], [-0.55, 0.36], [-0.2, 0.48], [0.95, 0.24], [1.3, 0.33]]);
+    // e em cima, descendo pelo meio do carro
+    const zs = [3.0, 2.4, 1.8, 1.2, 0.6, 0, -0.6, -1.2, -1.9], esq = [], dir = [];
+    zs.forEach((z, i) => { const x = i % 2 ? 0.13 : -0.13; esq.push([x - 0.07, z]); dir.unshift([x + 0.07, z]); });
+    cima([...esq, ...dir]);
+    for (const z of [0.5, -0.4]) ambos([[0.35, z], [0.8, z - 0.15], [0.55, z - 0.2], [0.85, z - 0.55], [0.38, z - 0.2], [0.6, z - 0.15]]);
+  } else if (desenho === 'tigre') {
+    // listras de tigre: pontas afiadas que entram das bordas
+    for (let z = 2.8, i = 0; z > -2.1; z -= 0.42, i++) {
+      const alto = i % 2 ? 0.46 : 0.6;
+      lado([[z, 0.08], [z - 0.24, 0.08], [z - 0.02, alto]]);
+      lado([[z - 0.2, 1.0], [z - 0.42, 1.0], [z - 0.26, alto + 0.02]]);
+      ambos([[0.95, z], [0.95, z - 0.22], [i % 2 ? 0.25 : 0.4, z - 0.02]]);
+    }
+    cima([[0, 3.0], [0.06, 1.2], [0.04, -2.0], [-0.04, -2.0], [-0.06, 1.2]], escuro);
+  } else if (desenho === 'tubarao') {
+    // metade de baixo na cor dos detalhes, com dentes serrados
+    const dentes = [[3.05, 0.05]];
+    for (let z = 3.0, i = 0; z > -2.3; z -= 0.22, i++) dentes.push([z, i % 2 ? 0.44 : 0.3]);
+    dentes.push([-2.3, 0.05]);
+    lado(dentes);
+    // guelras
+    for (const z of [-0.35, -0.6, -0.85]) lado([[z, 0.58], [z - 0.07, 0.58], [z - 0.16, 0.34], [z - 0.09, 0.34]], escuro, false);
+    // em cima: espinha central serrilhada
+    const esp = [[0, 3.0]];
+    for (let z = 2.7, i = 0; z > -2.0; z -= 0.3, i++) esp.push([i % 2 ? 0.08 : 0.2, z]);
+    esp.push([0, -2.1]);
+    cima([...esp, ...espelho(esp).slice(1, -1).reverse()]);
+  }
+}
+const pinturas = new Map();
+function pinturaTex(cor, cor2, desenho) {
+  const chave = cor + cor2 + desenho;
+  if (!pinturas.has(chave)) pinturas.set(chave, canvasTex(PW, PH, g => desenharPintura(g, cor, cor2, desenho)));
+  return pinturas.get(chave);
+}
+
+// Reflexo de céu para a pintura brilhar (feito uma vez por renderizador e usado por todos os carros).
+const envCarrosMap = new Map();
+function reflexoCarros(rend = renderer) {
+  if (envCarrosMap.has(rend)) return envCarrosMap.get(rend);
   const tex = canvasTex(8, 256, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h);
     gr.addColorStop(0, '#9fc4ff'); gr.addColorStop(0.45, '#ffffff'); gr.addColorStop(0.52, '#8a8f99'); gr.addColorStop(1, '#2a2d33');
@@ -83,14 +167,18 @@ function reflexoCarros() {
   });
   const cena = new THREE.Scene(); cena.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide })));
   const faixa = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.2), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide })); faixa.position.set(0, 6, 0); faixa.rotation.x = Math.PI / 2; cena.add(faixa);
-  const pm = new THREE.PMREMGenerator(renderer); envCarros = pm.fromScene(cena, 0.02).texture; pm.dispose();
-  return envCarros;
+  const pm = new THREE.PMREMGenerator(rend), env = pm.fromScene(cena, 0.02).texture; pm.dispose();
+  envCarrosMap.set(rend, env);
+  return env;
 }
 
-function makeCar(cor, num, cor2 = '#f2f2f2') {
+// rend: outro renderizador (a vitrine do menu usa o dela)
+function makeCar(cor, num, cor2 = '#f2f2f2', desenho = 'classico', rend) {
   const g = new THREE.Group();
-  const env = reflexoCarros(), refl = PISTA && PISTA.ceu === 'noite' ? 0.3 : 0.9;
+  const env = reflexoCarros(rend), refl = !rend && PISTA && PISTA.ceu === 'noite' ? 0.3 : 0.9;
   const body = new THREE.MeshPhysicalMaterial({ color: cor, metalness: 0.4, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08, envMap: env, envMapIntensity: refl });
+  const pintura = new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: pinturaTex(cor, cor2, desenho), metalness: 0.4, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08, envMap: env, envMapIntensity: refl });
+  const classico = desenho === 'classico';
   const dark = new THREE.MeshStandardMaterial({ color: new THREE.Color(cor).multiplyScalar(0.35), metalness: 0.4, roughness: 0.45, envMap: env, envMapIntensity: refl * 0.5 });
   const acento = new THREE.MeshPhysicalMaterial({ color: cor2, metalness: 0.4, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08, envMap: env, envMapIntensity: refl });
   const carb = carbonMat.clone(); carb.envMap = env; carb.envMapIntensity = refl * 0.6;
@@ -106,23 +194,23 @@ function makeCar(cor, num, cor2 = '#f2f2f2') {
 
   // monocoque + bico fino e longo
   por(casco([[2.98, 0.15, 0.09, 0.2], [2.5, 0.24, 0.16, 0.26], [1.8, 0.36, 0.26, 0.34], [1.05, 0.5, 0.36, 0.43],
-    [0.35, 0.62, 0.44, 0.46], [-0.45, 0.56, 0.48, 0.48], [-1.25, 0.4, 0.4, 0.46], [-1.95, 0.2, 0.22, 0.38], [-2.18, 0.13, 0.13, 0.35]], body));
+    [0.35, 0.62, 0.44, 0.46], [-0.45, 0.56, 0.48, 0.48], [-1.25, 0.4, 0.4, 0.46], [-1.95, 0.2, 0.22, 0.38], [-2.18, 0.13, 0.13, 0.35]], pintura));
   // ponta do bico e faixa de destaque em cima, na cor dos detalhes
   por(casco([[3.0, 0.13, 0.08, 0.2], [2.72, 0.2, 0.13, 0.235]], acento));
-  por(casco([[2.7, 0.1, 0.012, 0.302], [2.5, 0.11, 0.012, 0.346], [1.8, 0.13, 0.012, 0.476], [1.1, 0.14, 0.012, 0.6]], acento));
+  if (classico) por(casco([[2.7, 0.1, 0.012, 0.302], [2.5, 0.11, 0.012, 0.346], [1.8, 0.13, 0.012, 0.476], [1.1, 0.14, 0.012, 0.6]], acento));
 
   // pontões com entrada fina e a "rampa" que desce para trás (downwash)
   for (const s of [-1, 1]) {
-    por(casco([[0.62, 0.3, 0.3, 0.42], [0.45, 0.42, 0.36, 0.42], [-0.25, 0.46, 0.34, 0.4], [-0.95, 0.32, 0.2, 0.3], [-1.45, 0.14, 0.1, 0.22]], body, s * 0.56));
+    por(casco([[0.62, 0.3, 0.3, 0.42], [0.45, 0.42, 0.36, 0.42], [-0.25, 0.46, 0.34, 0.4], [-0.95, 0.32, 0.2, 0.3], [-1.45, 0.14, 0.1, 0.22]], pintura, s * 0.56));
     caixa(0.36, 0.06, 0.04, carb, s * 0.56, 0.52, 0.63);   // boca da entrada de ar
     caixa(0.36, 0.03, 0.03, dark, s * 0.56, 0.29, 0.62);
-    por(casco([[0.42, 0.1, 0.012, 0.606], [-0.25, 0.12, 0.012, 0.576], [-0.95, 0.08, 0.012, 0.406]], acento, s * 0.6));   // faixa nos pontões
+    if (classico) por(casco([[0.42, 0.1, 0.012, 0.606], [-0.25, 0.12, 0.012, 0.576], [-0.95, 0.08, 0.012, 0.406]], acento, s * 0.6));   // faixa nos pontões
     caixa(0.05, 0.015, 0.9, acento, s * 0.79, 0.135, -0.35);   // borda do assoalho colorida
     caixa(0.03, 0.12, 0.42, dark, s * 0.84, 0.13, 0.62);      // aleta na frente do assoalho
   }
   // capô do motor, entrada de ar sobre o piloto e barbatana
-  por(casco([[0.3, 0.24, 0.2, 0.8], [-0.25, 0.34, 0.3, 0.74], [-0.95, 0.24, 0.24, 0.63], [-1.75, 0.1, 0.12, 0.5]], body));
-  por(casco([[0.12, 0.05, 0.011, 0.9], [-0.3, 0.06, 0.011, 0.89], [-0.95, 0.05, 0.011, 0.75]], acento));
+  por(casco([[0.3, 0.24, 0.2, 0.8], [-0.25, 0.34, 0.3, 0.74], [-0.95, 0.24, 0.24, 0.63], [-1.75, 0.1, 0.12, 0.5]], pintura));
+  if (classico) por(casco([[0.12, 0.05, 0.011, 0.9], [-0.3, 0.06, 0.011, 0.89], [-0.95, 0.05, 0.011, 0.75]], acento));
   caixa(0.2, 0.12, 0.03, carb, 0, 0.8, 0.31);
   caixa(0.16, 0.05, 0.08, carb, 0, 0.93, 0.18);                       // câmera de TV em cima
   por(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 12), new THREE.MeshStandardMaterial({ color: '#5a5f66', metalness: 0.9, roughness: 0.3 })), 0, 0.53, -2.2, Math.PI / 2); // escapamento

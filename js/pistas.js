@@ -482,22 +482,51 @@ function placaTex(texto, bg, fg) {
     g.fillText(texto, w / 2, h / 2);
   });
 }
+// Logo TF (Tiago Ferreira) nos outdoors: o emblema à esquerda e o nome à direita, sobre azul-escuro.
+const logoImg = new Image(); logoImg.src = 'img/logo-tf.jpg';
+function logoTex() {
+  const desenhar = (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#040c22'); gr.addColorStop(0.5, '#0a1d46'); gr.addColorStop(1, '#030a1c');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#1e7bff'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6);
+    if (!logoImg.complete || !logoImg.naturalWidth) return;
+    const k = logoImg.naturalWidth / 1080; // recortes medidos na imagem original de 1080 px
+    g.drawImage(logoImg, 200 * k, 215 * k, 700 * k, 440 * k, 14, 22, 400, 252);
+    g.drawImage(logoImg, 80 * k, 720 * k, 920 * k, 160 * k, 412, 78, 598, 104);
+    g.fillStyle = 'rgba(255,255,255,.75)'; g.font = '700 26px system-ui,sans-serif'; g.textAlign = 'center';
+    g.fillText('SITES · SISTEMAS · APPS', 711, 228);
+  };
+  const t = canvasTex(1024, 296, desenhar);
+  if (!logoImg.complete) logoImg.addEventListener('load', () => { desenhar(t.image.getContext('2d'), 1024, 296); t.needsUpdate = true; }, { once: true });
+  return t;
+}
+function placaMesh(mp, w, h, noite) {
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: mp, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: mp, emissiveIntensity: noite ? 0.7 : 0.12 }));
+}
 function montarPlacas(nome, num, cor) {
   for (const p of placas) { scene.remove(p); p.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
   placas = [];
   const N2 = (nome || 'Piloto').toUpperCase(), cidade = PISTA.nome.toUpperCase(), noite = PISTA.ceu === 'noite';
-  const textos = [[`VAI, ${N2}!`, '#ffd400', '#111'], ['GP ' + cidade, '#111', '#fff'], [`#${num} ${N2}`, cor, '#fff'], ['FREIA NA CURVA!', '#e03131', '#fff'],
-    ['PNEU MACIO', '#f1f3f5', '#e03131'], [PISTA.pais.toUpperCase(), '#1f5bff', '#fff'], ['ACELERA!', '#00a65a', '#fff'], ['RECORDE?', '#7a2cf0', '#fff']];
+  // 'LOGO' marca os outdoors da TF, intercalados com as placas de texto
+  const textos = ['LOGO', [`VAI, ${N2}!`, '#ffd400', '#111'], ['GP ' + cidade, '#111', '#fff'], 'LOGO', [`#${num} ${N2}`, cor, '#fff'], ['FREIA NA CURVA!', '#e03131', '#fff'],
+    'LOGO', ['PNEU MACIO', '#f1f3f5', '#e03131'], [PISTA.pais.toUpperCase(), '#1f5bff', '#fff'], 'LOGO', ['ACELERA!', '#00a65a', '#fff'], ['RECORDE?', '#7a2cf0', '#fff']];
   const poste = new THREE.MeshStandardMaterial({ color: '#555' });
   let t = 0;
   for (let s = 330; s < L - 60; s += 170) {
-    const [tx, bg, fg] = textos[t % textos.length];
-    const grp = new THREE.Group(), mp = placaTex(tx, bg, fg);
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.6), new THREE.MeshStandardMaterial({ map: mp, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: mp, emissiveIntensity: noite ? 0.7 : 0 }));
+    const item = textos[t % textos.length];
+    const grp = new THREE.Group(), mp = item === 'LOGO' ? logoTex() : placaTex(...item);
+    const board = placaMesh(mp, 9, 2.6, noite);
     board.position.y = 3.3; grp.add(board);
     for (const x of [-3.5, 3.5]) { const q = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.2, 0.25), poste); q.position.set(x, 1.1, -0.1); grp.add(q); }
     const lado = t % 2 ? 1 : -1;
     place(grp, s, lado * (WALL + 4), Math.PI + lado * 0.45); scene.add(grp); placas.push(grp); t++;
+  }
+  // dois outdoors grandes da TF na reta de largada, um de cada lado, virados para o grid
+  for (const lado of [-1, 1]) {
+    const grp = new THREE.Group(), board = placaMesh(logoTex(), 17, 4.9, noite);
+    board.position.y = 6.2; grp.add(board);
+    for (const x of [-7, 0, 7]) { const q = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.8, 0.4), poste); q.position.set(x, 1.9, -0.15); grp.add(q); }
+    place(grp, LINE_S + 95, lado * (WALL + 7), Math.PI + lado * 0.3); scene.add(grp); placas.push(grp);
   }
 }
 

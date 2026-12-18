@@ -56,10 +56,22 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .chips{display:flex;gap:6px;margin-top:6px}
 .chips button{flex:1;padding:12px 6px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);font-size:14px;text-transform:none;letter-spacing:0}
 .chips button[aria-pressed="true"]{background:#ffd400;color:#111;border-color:#ffd400;font-weight:800}
-.cores{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
-.cores button{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.15)}
-.cores button[aria-pressed="true"]{border-color:#fff;box-shadow:0 0 0 3px rgba(255,212,0,.7)}
-.cores button:focus-visible,.chips button:focus-visible{outline:2px solid #ffd400;outline-offset:2px}
+/* vitrine: o carro em 3D girando */
+.vitrine{position:relative;margin:4px -22px 10px;height:170px;background:radial-gradient(ellipse 60% 70% at 50% 62%,rgba(40,90,200,.35),rgba(0,0,0,0) 70%),linear-gradient(180deg,rgba(255,255,255,.03),rgba(0,0,0,.25));border-top:1px solid rgba(255,255,255,.08);border-bottom:1px solid rgba(255,255,255,.08)}
+.vitrine canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:pan-y}
+.vitrine canvas:active{cursor:grabbing}
+.vitrine small{position:absolute;right:12px;bottom:6px;font-size:11px;opacity:.5;pointer-events:none}
+/* seletores de cor em forma de carrinho de F1 visto de cima */
+.cores{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px;margin-top:6px}
+.cores button{height:34px;padding:3px 4px;border-radius:6px;background:rgba(255,255,255,.04);border:2px solid transparent;transform:skewX(-10deg);transition:transform .12s,background .12s}
+.cores button svg{display:block;width:100%;height:100%;transform:skewX(10deg)}
+.cores button:hover{background:rgba(255,255,255,.1)}
+.cores button[aria-pressed="true"]{border-color:#ffd400;background:rgba(255,212,0,.14);transform:skewX(-10deg) scale(1.06)}
+.desenhos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.desenhos button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 5px;border-radius:8px;background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.12);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);font-size:12px;font-weight:800;font-style:italic;text-transform:uppercase;letter-spacing:.04em}
+.desenhos button canvas{width:100%;max-width:120px;height:auto;aspect-ratio:120/56}
+.desenhos button[aria-pressed="true"]{border-color:#ffd400;background:rgba(255,212,0,.14);color:#ffd400}
+.cores button:focus-visible,.desenhos button:focus-visible,.chips button:focus-visible{outline:2px solid #ffd400;outline-offset:2px}
 .btn-go{display:block;width:100%;margin-top:16px;padding:16px;border-radius:16px;background:linear-gradient(180deg,#ff3b3b,#d10000);font-size:20px;font-weight:900;font-style:italic;letter-spacing:.04em;box-shadow:0 8px 0 #7a0000,0 14px 30px rgba(255,0,0,.25);transition:transform .08s}
 .btn-go:active{transform:translateY(4px);box-shadow:0 4px 0 #7a0000}
 .btn-go:focus-visible{outline:3px solid #ffd400;outline-offset:3px}
@@ -157,7 +169,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 
 @media (max-height:520px){
 .card{padding:16px 18px 12px}.logo{font-size:32px}.sub{margin:4px 0 10px}.campo{margin-bottom:8px}
-.campo input{padding:9px 12px}.chips button{padding:9px 6px}.cores button{width:30px;height:30px}
+.campo input{padding:9px 12px}.chips button{padding:9px 6px}.cores button{height:30px}.vitrine{height:130px;margin-left:-18px;margin-right:-18px}
 .btn-go{margin-top:10px;padding:12px}.dica{display:none}
 .podio{height:140px;margin:10px 0}.degrau.p1 .blk{height:80px}.degrau.p2 .blk{height:60px}.degrau.p3 .blk{height:45px}.titulo-fim{font-size:30px}
 #mapa{width:96px;height:96px;top:calc(64px + env(safe-area-inset-top))}

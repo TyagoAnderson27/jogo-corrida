@@ -8,7 +8,7 @@ const baseVolta = () => LINE_S + Math.max(0, lapIdx) * L;
 
 function fantasmaLargada() {
   if (fantasma) { scene.remove(fantasma); fantasma.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
-  fantasma = makeCar(cfg.cor, String(cfg.num), cfg.cor2);
+  fantasma = makeCar(cfg.cor, String(cfg.num), cfg.cor2, cfg.desenho);
   // tudo transparente, sem sombra
   fantasma.traverse(o => {
     if (!o.isMesh && !o.isSprite) return;

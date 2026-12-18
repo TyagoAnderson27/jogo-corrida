@@ -2,7 +2,7 @@
    Scripts clássicos carregados em ordem por index.html; compartilham as variáveis globais. */
 /* ================= Regras da corrida ================= */
 const toque = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-function salvar() { localStorage.setItem('turbogp3d', JSON.stringify({ ...salvo, nome: cfg.nome, num: cfg.num, cor: cfg.cor, cor2: cfg.cor2, dif: cfg.dif, voltas: cfg.voltas, clima: cfg.clima, cam: camModo, pista: PI_ATUAL })); }
+function salvar() { localStorage.setItem('turbogp3d', JSON.stringify({ ...salvo, nome: cfg.nome, num: cfg.num, cor: cfg.cor, cor2: cfg.cor2, desenho: cfg.desenho, dif: cfg.dif, voltas: cfg.voltas, clima: cfg.clima, cam: camModo, pista: PI_ATUAL })); }
 function batida() { shake = 1; ruido(); if (state === 'corrida' && P.v > 15) narrar('batida', {}, 1); if (toque && navigator.vibrate) navigator.vibrate(50); }
 function aviso(t) { const a = $('aviso'); a.textContent = t; a.classList.remove('mostra'); void a.offsetWidth; a.classList.add('mostra'); }
 function acenderLuzes(n) { [...$('luzes').children].forEach((el, i) => el.classList.toggle('on', i < n)); gantryLuzes.forEach((m, i) => m.emissiveIntensity = i < n ? 4 : 0); }
@@ -248,14 +248,7 @@ $('bSom').onclick = () => { mudo = !mudo; salvo.mudo = mudo; salvar(); $('bSom')
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
 
 $('iNome').value = cfg.nome; $('iNum').value = cfg.num;
-for (const [id, chave] of [['cores', 'cor'], ['cores2', 'cor2']]) {
-  const el = $(id);
-  for (const [nome, hex] of CORES) {
-    const b = document.createElement('button'); b.type = 'button'; b.style.background = hex; b.setAttribute('aria-label', nome); b.title = nome; b.setAttribute('aria-pressed', hex === cfg[chave]);
-    b.onclick = () => { cfg[chave] = hex; [...el.children].forEach(x => x.setAttribute('aria-pressed', x === b)); salvar(); montarGrid(); };
-    el.appendChild(b);
-  }
-}
+montarSeletores();
 for (const b of $('difs').children) {
   b.setAttribute('aria-pressed', b.dataset.d === cfg.dif);
   b.onclick = () => { cfg.dif = b.dataset.d; [...$('difs').children].forEach(x => x.setAttribute('aria-pressed', x === b)); };
@@ -296,7 +289,7 @@ for (const b of $('narChips').children) {
   b.setAttribute('aria-pressed', (b.dataset.n === 'on') === narradorOn);
   b.onclick = () => { narradorOn = b.dataset.n === 'on'; salvo.narrador = narradorOn; salvar(); [...$('narChips').children].forEach(x => x.setAttribute('aria-pressed', x === b)); if (narradorOn) narrar('largada', {}, 3); else calarNarrador(); listarVozes(); };
 }
-$('iNum').addEventListener('change', () => { cfg.num = clamp(parseInt($('iNum').value, 10) || 7, 1, 99); $('iNum').value = cfg.num; montarGrid(); });
+$('iNum').addEventListener('change', () => { cfg.num = clamp(parseInt($('iNum').value, 10) || 7, 1, 99); $('iNum').value = cfg.num; montarGrid(); vitrineCarro(); });
 if (toque) $('dica').innerHTML = 'Botões na tela: ◀ ▶ vira, ACELERA e FREIO. 🎥 troca a câmera.<br>Deite o celular para ver melhor!';
 $('pAnt').onclick = () => trocarPista(PI_ATUAL - 1); $('pProx').onclick = () => trocarPista(PI_ATUAL + 1);
 
@@ -304,6 +297,7 @@ $('pAnt').onclick = () => trocarPista(PI_ATUAL - 1); $('pProx').onclick = () => 
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 trocarPista(PI_ATUAL);
+try { vitrineIniciar(); } catch (e) { console.warn('vitrine', e); $('vitrine').parentNode.hidden = true; }
 window.__jogoOk = true; $('erro').hidden = true;
 $('bGo').disabled = false; $('bGo').textContent = 'LARGAR 🏁';
 const clock = new THREE.Clock();
@@ -321,6 +315,7 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
   desenharRetro();
   atualizarHud();
+  vitrineTick(dt);
   try { somTick(dt); musicaTick(); } catch (e) { console.warn('som', e); }
 });
 window.__dbg = { get P() { return P; }, get state() { return state; }, get carros() { return carros; }, keys, get L() { return L; }, get salvo() { return salvo; }, seq, get A() { return A; }, get ac() { return ac; }, LINE_S, get LAPS() { return LAPS; }, get chuva() { return { chuvaI, molhado, chuvaPlano }; }, kAt, K, PISTAS, trocarPista, get EXT() { return EXT; } };
