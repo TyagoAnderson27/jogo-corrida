@@ -2,7 +2,7 @@
    Scripts clássicos carregados em ordem por index.html; compartilham as variáveis globais. */
 /* ================= Regras da corrida ================= */
 const toque = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-function salvar() { localStorage.setItem('turbogp3d', JSON.stringify({ ...salvo, nome: cfg.nome, num: cfg.num, cor: cfg.cor, cor2: cfg.cor2, desenho: cfg.desenho, dif: cfg.dif, voltas: cfg.voltas, clima: cfg.clima, cam: camModo, pista: PI_ATUAL })); }
+function salvar() { localStorage.setItem('turbogp3d', JSON.stringify({ ...salvo, nome: cfg.nome, num: cfg.num, cor: cfg.cor, cor2: cfg.cor2, desenho: cfg.desenho, emojis: cfg.emojis, piloto: cfg.piloto, dif: cfg.dif, voltas: cfg.voltas, clima: cfg.clima, cam: camModo, pista: PI_ATUAL })); }
 function batida() { shake = 1; ruido(); if (state === 'corrida' && P.v > 15) narrar('batida', {}, 1); if (toque && navigator.vibrate) navigator.vibrate(50); }
 function aviso(t) { const a = $('aviso'); a.textContent = t; a.classList.remove('mostra'); void a.offsetWidth; a.classList.add('mostra'); }
 function acenderLuzes(n) { [...$('luzes').children].forEach((el, i) => el.classList.toggle('on', i < n)); gantryLuzes.forEach((m, i) => m.emissiveIntensity = i < n ? 4 : 0); }
@@ -26,10 +26,10 @@ function update(dt) {
   playerUpdate(dt, corre);
   for (const c of carros) if (c !== P) aiUpdate(c, dt);
   colisoes();
-  if (corre) { estrategiaUpdate(dt); fantasmaGravar(dt); }
+  if (corre) { estrategiaUpdate(dt); fantasmaGravar(dt); danosUpdate(); }
   if (corre || (state === 'fim' && fimT < 1.3)) replayGravar(dt);
   if (corre && !tunelNarrado && dentroTunel(P.dist)) { tunelNarrado = true; narrar('tunel', {}, 2); }
-  if (corre) {
+  if (state === 'corrida') {
     const k = Math.floor(progresso(P) / L);
     if (k > lapIdx) {
       lapIdx = k;
@@ -50,11 +50,14 @@ function update(dt) {
 }
 function terminar() {
   state = 'fim'; fimT = 0; repFim = repRelogio; encerrarSafetyCar(); $('boxEsc').hidden = true; P.drs = false;
-  const lista = carros.map(c => ({ nome: c.nome, p: progresso(c), eu: c === P, c })).sort((a, b) => b.p - a.p);
+  // quem abandonou fica no fim da lista
+  const lista = carros.map(c => ({ nome: c.nome, p: progresso(c), eu: c === P, c, fora: c.abandonou && progresso(c) < LAPS * L })).sort((a, b) => a.fora - b.fora || b.p - a.p);
+  const abandono = lista.some(l => l.eu && l.fora);
   const pos = lista.findIndex(l => l.eu) + 1;
-  const rec = recAtual(), recPos = pos < (rec.pos || 99); if (recPos) rec.pos = pos; salvar();
-  resultado = { lista, pos, tempo: raceTime, recPos, melhor: bestRace, recVolta: bestRace <= (rec.volta || Infinity) };
+  const rec = recAtual(), recPos = !abandono && pos < (rec.pos || 99); if (recPos) rec.pos = pos; salvar();
+  resultado = { lista, pos, tempo: raceTime, recPos, melhor: bestRace, abandono, recVolta: isFinite(bestRace) && bestRace <= (rec.volta || Infinity) };
   if (modoCamp && salvo.camp) resultado.camp = pontuarCamp(lista);
+  if (abandono) return;
   aviso(pos === 1 ? 'VITÓRIA! 🏆' : 'BANDEIRADA! 🏁');
   narrar(pos === 1 ? 'vitoria' : pos <= 3 ? 'podio' : 'fim', { pos }, 3);
   torcidaExtra = 0.3; if (pos <= 3) fanfarra(); else { nota(660, 0.15); nota(880, 0.3, 0.16); }
@@ -63,11 +66,11 @@ function mostrarFim() {
   const r = resultado, top = r.lista.slice(0, 3);
   const deg = (i, cls) => top[i] ? `<div class="degrau ${cls}${top[i].eu ? ' eu' : ''}"><div class="nm">${esc(top[i].nome)}</div><div class="blk">${i + 1}</div></div>` : '';
   $('podio').innerHTML = deg(1, 'p2') + deg(0, 'p1') + deg(2, 'p3');
-  const frase = r.pos === 1 ? 'Você venceu! 🏆' : r.pos <= 3 ? 'Você subiu no pódio! 🎉' : 'Boa corrida! Bora de novo?';
-  $('meu').innerHTML = `${frase}<br><b>${r.pos}º lugar</b><br>Tempo total ${fmt(r.tempo, 2)} · Melhor volta ${fmt(r.melhor, 2)}` +
+  const frase = r.abandono ? 'O carro quebrou! Acontece até com os melhores. Bora de novo? 💪' : r.pos === 1 ? 'Você venceu! 🏆' : r.pos <= 3 ? 'Você subiu no pódio! 🎉' : 'Boa corrida! Bora de novo?';
+  $('meu').innerHTML = `${frase}<br><b>${r.abandono ? 'Abandonou' : r.pos + 'º lugar'}</b><br>Tempo total ${fmt(r.tempo, 2)} · Melhor volta ${fmt(r.melhor, 2)}` +
     (r.recVolta ? '<br><span class="novo">NOVO RECORDE DE VOLTA</span>' : '') + (r.recPos && !r.recVolta ? '<br><span class="novo">MELHOR RESULTADO</span>' : '');
-  $('tabela').innerHTML = r.lista.map((l, i) => `<div class="${l.eu ? 'eu' : ''}">${i + 1}º ${esc(l.nome)}</div>`).join('');
-  $('tFim').textContent = 'Bandeirada! 🏁'; $('subFim').hidden = true; $('tabela').style.columns = '';
+  $('tabela').innerHTML = r.lista.map((l, i) => `<div class="${l.eu ? 'eu' : ''}">${l.fora ? '🛠️' : i + 1 + 'º'} ${esc(l.nome)}${l.fora ? ' (abandonou)' : ''}</div>`).join('');
+  $('tFim').textContent = r.abandono ? 'Fim de prova! 🛠️' : 'Bandeirada! 🏁'; $('subFim').hidden = true; $('tabela').style.columns = '';
   $('bDeNovo').textContent = 'CORRER DE NOVO'; $('bMenu').textContent = 'Trocar carro';
   if (r.camp) telaCamp(r);
   $('fim').hidden = false; $('ctl').hidden = true; $('bDeNovo').focus();
@@ -107,7 +110,7 @@ function classificacao() {
 function pontuarCamp(lista) {
   const c = salvo.camp; c.vit = c.vit || {};
   let meus = 0;
-  lista.forEach((l, i) => { const k = l.eu ? 'EU' : l.nome; c.pts[k] = (c.pts[k] || 0) + PONTOS[i]; if (i === 0) c.vit[k] = (c.vit[k] || 0) + 1; if (l.eu) meus = PONTOS[i]; });
+  lista.forEach((l, i) => { const k = l.eu ? 'EU' : l.nome; const pt = l.fora ? 0 : PONTOS[i]; c.pts[k] = (c.pts[k] || 0) + pt; if (i === 0) c.vit[k] = (c.vit[k] || 0) + 1; if (l.eu) meus = pt; });
   const pos = lista.findIndex(l => l.eu) + 1;
   c.res.push(pos); const etapa = c.etapa + 1; c.etapa = etapa;
   const tab = classificacao(), minhaPos = tab.findIndex(t => t.k === 'EU') + 1;
@@ -183,7 +186,7 @@ function iniciar() {
   cfg.nome = $('iNome').value.trim().slice(0, 14); cfg.num = clamp(parseInt($('iNum').value, 10) || 7, 1, 99); salvar();
   fecharCerimonia(); audioInit(); montarPlacas(cfg.nome, cfg.num, cfg.cor); montarGrid(); tunelNarrado = false;
   LAPS = cfg.voltas; $('hVoltas').textContent = '/' + LAPS; climaNovo();
-  pneusLargada(); montarBox(cfg.cor, cfg.cor2); safetyCarLargada(); fantasmaLargada(); replayLargada(); $('boxEsc').hidden = true;
+  pneusLargada(); montarBox(cfg.cor, cfg.cor2); safetyCarLargada(); danosLargada(); fantasmaLargada(); replayLargada(); $('boxEsc').hidden = true;
   lapIdx = -1; raceTime = 0; lapStart = 0; bestRace = Infinity; resultado = null; camIniciada = false;
   luzT = 0; luzOn = 0; luzHold = 0.5 + Math.random(); acenderLuzes(0);
   for (const k in keys) keys[k] = false; hudCache = {}; posAnt = 8; marchaAnt = 1; giroLargada = 0.22;
@@ -262,6 +265,11 @@ function chipsMenu(id, chave, ler, depois) {
 function textoSub() { $('subMenu').textContent = `22 pistas · 8 carros · ${cfg.voltas} voltas`; }
 chipsMenu('voltasChips', 'voltas', b => +b.dataset.v, textoSub); textoSub();
 chipsMenu('climaChips', 'clima', b => b.dataset.c);
+chipsMenu('pilChips', 'piloto', b => b.dataset.p);
+for (const b of $('danChips').children) {
+  b.setAttribute('aria-pressed', (b.dataset.d === 'on') === danosOn);
+  b.onclick = () => { danosOn = b.dataset.d === 'on'; salvo.danos = danosOn; salvar(); [...$('danChips').children].forEach(x => x.setAttribute('aria-pressed', x === b)); };
+}
 for (const b of $('fanChips').children) {
   b.setAttribute('aria-pressed', (b.dataset.f === 'on') === fantasmaOn);
   b.onclick = () => { fantasmaOn = b.dataset.f === 'on'; salvo.fantasmaOn = fantasmaOn; salvar(); [...$('fanChips').children].forEach(x => x.setAttribute('aria-pressed', x === b)); };
@@ -309,7 +317,7 @@ renderer.setAnimationLoop(() => {
   fantasmaUpdate();
   // escurece aos poucos ao entrar no túnel (a câmera fica uns metros atrás do carro)
   tunelF += ((!cerimonia && P && state !== 'menu' && dentroTunel(P.dist - (camModo === 'onboard' ? 0 : 6)) ? 1 : 0) - tunelF) * Math.min(1, dt * 4);
-  poeiraUpdate(pdt);
+  poeiraUpdate(pdt); pecasUpdate(pdt); fumacaUpdate(pdt);
   chuvaUpdate(pdt);
   cameraUpdate(dt);
   renderer.render(scene, camera);

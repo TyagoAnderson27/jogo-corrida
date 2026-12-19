@@ -54,6 +54,7 @@ function perfilCima(pts, esp, mat) {
 }
 
 // Junta as peças fixas do carro que usam o mesmo material num só objeto (bem mais leve para o celular).
+// Peças que podem se soltar (userData.parte) ficam juntas dentro da malha; partes guarda onde cada uma começa.
 function juntarPecas(g) {
   const grupos = new Map();
   for (const m of [...g.children]) {
@@ -63,16 +64,17 @@ function juntarPecas(g) {
     geo.applyMatrix4(m.matrix);
     if (!geo.attributes.normal) geo.computeVertexNormals();
     if (!grupos.has(m.material)) grupos.set(m.material, []);
-    grupos.get(m.material).push(geo); g.remove(m); m.geometry.dispose();
+    geo.userData.parte = m.userData.parte || ''; grupos.get(m.material).push(geo); g.remove(m); m.geometry.dispose();
   }
   for (const [mat, geos] of grupos) {
-    let total = 0; for (const q of geos) total += q.attributes.position.count;
+    geos.sort((a, b) => a.userData.parte < b.userData.parte ? -1 : a.userData.parte > b.userData.parte ? 1 : 0);
+    const partes = {}; let total = 0; for (const q of geos) total += q.attributes.position.count;
     const comUv = geos.every(q => q.attributes.uv);
     const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), uv = comUv ? new Float32Array(total * 2) : null; let k = 0;
-    for (const q of geos) { pos.set(q.attributes.position.array, k * 3); nor.set(q.attributes.normal.array, k * 3); if (uv) uv.set(q.attributes.uv.array, k * 2); k += q.attributes.position.count; q.dispose(); }
+    for (const q of geos) { const np = q.userData.parte; if (np) (partes[np] || (partes[np] = [k, 0]))[1] += q.attributes.position.count; pos.set(q.attributes.position.array, k * 3); nor.set(q.attributes.normal.array, k * 3); if (uv) uv.set(q.attributes.uv.array, k * 2); k += q.attributes.position.count; q.dispose(); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     if (uv) geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m);
+    const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.userData.partes = partes; g.add(m);
   }
 }
 
@@ -88,7 +90,41 @@ const pxCima = ([x, z]) => [frac(z) * PW / 2, (x + 1) / 2 * PH];
 const pxLado = ([z, y]) => [PW / 2 + frac(z) * PW / 2, (1.2 - y) / 1.2 * PH];
 const espelho = pts => pts.map(([x, z]) => [-x, z]);
 
-function desenharPintura(g, cor, cor2, desenho) {
+// Emojis para enfeitar a pintura (o jogador escolhe até MAX_EMOJIS).
+const MAX_EMOJIS = 3;
+const EMOJIS = [['⭐', 'Estrela'], ['🔥', 'Fogo'], ['⚡', 'Raio'], ['❤️', 'Coração'], ['🌈', 'Arco-íris'], ['🦄', 'Unicórnio'], ['👑', 'Coroa'], ['💎', 'Diamante'],
+  ['🐱', 'Gatinho'], ['🐶', 'Cachorrinho'], ['🦊', 'Raposa'], ['🐼', 'Panda'], ['🐯', 'Tigre'], ['🦁', 'Leão'], ['🐸', 'Sapo'], ['🐙', 'Polvo'],
+  ['🦋', 'Borboleta'], ['🌸', 'Flor'], ['🍓', 'Morango'], ['🍕', 'Pizza'], ['🍩', 'Rosquinha'], ['🚀', 'Foguete'], ['👻', 'Fantasma'], ['😎', 'Óculos escuros']];
+// Emoji com borda branca, como um adesivo.
+function adesivo(e) {
+  const T = 256, novo = () => { const c = document.createElement('canvas'); c.width = c.height = T; return c; };
+  const a = novo(), ga = a.getContext('2d'); ga.font = '176px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; ga.textAlign = 'center'; ga.textBaseline = 'middle'; ga.fillText(e, T / 2, T / 2 + 10);
+  const s = novo(), gs = s.getContext('2d'); gs.drawImage(a, 0, 0); gs.globalCompositeOperation = 'source-in'; gs.fillStyle = '#fff'; gs.fillRect(0, 0, T, T);
+  const f = novo(), gf = f.getContext('2d'); for (let i = 0; i < 16; i++) gf.drawImage(s, Math.cos(i * Math.PI / 8) * 9, Math.sin(i * Math.PI / 8) * 9); gf.drawImage(a, 0, 0);
+  return f;
+}
+// Adesivos à parte, um pouco à frente da lataria: a fileira da asa (5 emojis) e o primeiro sozinho. Guarda só os últimos.
+let emojiUlt = null;
+function emojiTex(emojis) {
+  const chave = emojis.join('');
+  if (emojiUlt && emojiUlt.chave === chave) return emojiUlt;
+  if (emojiUlt) { emojiUlt.fila.dispose(); emojiUlt.um.dispose(); }
+  const ad = emojis.map(adesivo), ordem = [0, 1, 2, 1, 0];
+  return emojiUlt = { chave, fila: canvasTex(640, 128, g => ordem.forEach((k, i) => g.drawImage(ad[k % ad.length], i * 128, 0, 128, 128))), um: canvasTex(256, 256, g => g.drawImage(ad[0], 0, 0)) };
+}
+function colarEmojis(g, emojis) {
+  const ad = emojis.map(adesivo), pega = i => ad[i % ad.length];
+  // t = tamanho em metros; de cima, o emoji fica em pé para quem vê o carro por trás
+  const cima = (i, x, z, t) => { const [a, b] = pxCima([x, z]); g.save(); g.translate(a, b); g.scale(PW / 2 / 5.8, PH / 2); g.rotate(-Math.PI / 2); g.drawImage(pega(i), -t / 2, -t / 2, t, t); g.restore(); };
+  const lado = (i, z, y, t) => { const [a, b] = pxLado([z, y]); g.save(); g.translate(a, b); g.scale(PW / 2 / 5.8, PH / 1.2); g.drawImage(pega(i), -t / 2, -t / 2, t, t); g.restore(); };
+  cima(0, 0, 2.05, 0.27);                                                    // bico
+  for (const s of [-1, 1]) { cima(0, s * 0.56, 0.2, 0.4); cima(1, s * 0.56, -0.3, 0.36); }  // em cima dos pontões
+  cima(2, 0, -0.45, 0.3);                                                    // capô do motor
+  lado(0, 0.22, 0.42, 0.34); lado(1, -0.2, 0.41, 0.32); lado(2, -0.6, 0.37, 0.26);  // lados dos pontões
+  lado(1, 1.05, 0.43, 0.26);                                                 // lado do cockpit
+}
+
+function desenharPintura(g, cor, cor2, desenho, emojis = []) {
   g.fillStyle = cor; g.fillRect(0, 0, PW, PH);
   const forma = (pts, conv, cr = cor2, contorno = true) => {
     g.beginPath(); pts.forEach((p, i) => { const [a, b] = conv(p); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.closePath();
@@ -147,11 +183,24 @@ function desenharPintura(g, cor, cor2, desenho) {
     for (let z = 2.7, i = 0; z > -2.0; z -= 0.3, i++) esp.push([i % 2 ? 0.08 : 0.2, z]);
     esp.push([0, -2.1]);
     cima([...esp, ...espelho(esp).slice(1, -1).reverse()]);
+  } else if (emojis.length) {
+    // no Clássico as faixas são peças à parte; com emojis elas são pintadas, para ficarem por baixo deles
+    cima([[0.05, 2.7], [0.07, 1.1], [-0.07, 1.1], [-0.05, 2.7]], cor2, false);
+    cima([[0.028, 0.12], [0.025, -0.95], [-0.025, -0.95], [-0.028, 0.12]], cor2, false);
+    ambos([[0.55, 0.42], [0.65, 0.42], [0.64, -0.95], [0.56, -0.95]], cor2, false);
   }
+  if (emojis.length) colarEmojis(g, emojis);
 }
 const pinturas = new Map();
-function pinturaTex(cor, cor2, desenho) {
-  const chave = cor + cor2 + desenho;
+let chaveEmoji = null;
+function pinturaTex(cor, cor2, desenho, emojis = []) {
+  const chave = cor + cor2 + desenho + emojis.join('');
+  if (emojis.length && !pinturas.has(chave)) {
+    // imagem maior, para o emoji ficar nítido; guarda só a última, porque há combinações demais
+    if (chaveEmoji) { pinturas.get(chaveEmoji).dispose(); pinturas.delete(chaveEmoji); }
+    chaveEmoji = chave;
+    pinturas.set(chave, canvasTex(PW * 3, PH * 3, g => { g.scale(3, 3); desenharPintura(g, cor, cor2, desenho, emojis); }));
+  }
   if (!pinturas.has(chave)) pinturas.set(chave, canvasTex(PW, PH, g => desenharPintura(g, cor, cor2, desenho)));
   return pinturas.get(chave);
 }
@@ -173,17 +222,18 @@ function reflexoCarros(rend = renderer) {
 }
 
 // rend: outro renderizador (a vitrine do menu usa o dela)
-function makeCar(cor, num, cor2 = '#f2f2f2', desenho = 'classico', rend) {
+function makeCar(cor, num, cor2 = '#f2f2f2', desenho = 'classico', rend, emojis = []) {
   const g = new THREE.Group();
   const env = reflexoCarros(rend), refl = !rend && PISTA && PISTA.ceu === 'noite' ? 0.3 : 0.9;
   const body = new THREE.MeshPhysicalMaterial({ color: cor, metalness: 0.4, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08, envMap: env, envMapIntensity: refl });
-  const pintura = new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: pinturaTex(cor, cor2, desenho), metalness: 0.4, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08, envMap: env, envMapIntensity: refl });
-  const classico = desenho === 'classico';
+  const pintura = new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: pinturaTex(cor, cor2, desenho, emojis), metalness: 0.4, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08, envMap: env, envMapIntensity: refl });
+  const classico = desenho === 'classico' && !emojis.length;
   const dark = new THREE.MeshStandardMaterial({ color: new THREE.Color(cor).multiplyScalar(0.35), metalness: 0.4, roughness: 0.45, envMap: env, envMapIntensity: refl * 0.5 });
   const acento = new THREE.MeshPhysicalMaterial({ color: cor2, metalness: 0.4, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08, envMap: env, envMapIntensity: refl });
   const carb = carbonMat.clone(); carb.envMap = env; carb.envMapIntensity = refl * 0.6;
   const capacete = new THREE.MeshPhysicalMaterial({ color: cor2, roughness: 0.2, clearcoat: 1, envMap: env, envMapIntensity: refl });
-  const por = (m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
+  let parte = ''; // peça que pode se soltar numa batida (ver danos.js)
+  const por = (m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { m.userData.parte = parte; m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
   const caixa = (w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) => por(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), x, y, z, rx, ry, rz);
 
   // assoalho com efeito solo (bordas que abrem antes dos pontões e fecham antes das rodas traseiras)
@@ -226,29 +276,34 @@ function makeCar(cor, num, cor2 = '#f2f2f2', desenho = 'classico', rend) {
   for (const s of [-1, 1]) { caixa(0.16, 0.07, 0.05, body, s * 0.43, 0.66, 0.82); caixa(0.12, 0.02, 0.02, carb, s * 0.34, 0.64, 0.82); }
 
   // asa dianteira em 3 lâminas que sobem nas pontas + placas laterais
-  caixa(1.95, 0.03, 0.42, carb, 0, 0.08, 2.78);
   for (const s of [-1, 1]) {
-    caixa(0.62, 0.028, 0.22, body, s * 0.62, 0.135, 2.62, -0.28, 0, s * 0.08);
     caixa(0.3, 0.02, 0.2, carb, s * 0.92, 0.74, 1.6, 0, 0, -s * 0.15);   // defletor em cima da roda dianteira
+    parte = s < 0 ? 'asaE' : 'asaD';
+    caixa(0.975, 0.03, 0.42, carb, s * 0.4875, 0.08, 2.78);
+    caixa(0.62, 0.028, 0.22, body, s * 0.62, 0.135, 2.62, -0.28, 0, s * 0.08);
     caixa(0.55, 0.026, 0.16, acento, s * 0.66, 0.2, 2.52, -0.5, 0, s * 0.12);
     por(perfilLado([[3.0, 0.05], [2.42, 0.05], [2.42, 0.3], [2.62, 0.3], [3.0, 0.14]], 0.03, dark), s * 0.97, 0, 0);
+    parte = '';
   }
   // asa traseira: plano principal, aba móvel (DRS), placas curvas e asa baixa (beam wing)
+  parte = 'asaT';
   caixa(1.12, 0.045, 0.32, carb, 0, 0.95, -2.2, 0.12);
   caixa(1.12, 0.04, 0.22, acento, 0, 1.07, -2.32, 0.55);
-  caixa(0.9, 0.03, 0.15, carb, 0, 0.44, -2.22, 0.25);
   for (const s of [-1, 1]) por(perfilLado([[-1.98, 0.5], [-2.45, 0.5], [-2.45, 1.14], [-2.12, 1.14], [-2.0, 1.0], [-1.98, 0.78]], 0.03, body), s * 0.575, 0, 0);
+  parte = '';
+  caixa(0.9, 0.03, 0.15, carb, 0, 0.44, -2.22, 0.25);
   caixa(0.07, 0.5, 0.1, carb, 0, 0.66, -2.12);   // pilar central da asa
 
   // luzes: de freio nas placas da asa e a central (que pisca na chuva, como nas corridas de verdade)
   const luzMat = new THREE.MeshStandardMaterial({ color: '#2a0303', emissive: '#ff1a10', emissiveIntensity: 0.4 });
   const luzChuva = new THREE.MeshStandardMaterial({ color: '#2a0303', emissive: '#ff1a10', emissiveIntensity: 0.4 });
-  for (const s of [-1, 1]) caixa(0.04, 0.3, 0.025, luzMat, s * 0.575, 0.92, -2.455);
+  parte = 'asaT'; for (const s of [-1, 1]) caixa(0.04, 0.3, 0.025, luzMat, s * 0.575, 0.92, -2.455);
+  parte = '';
   caixa(0.16, 0.08, 0.03, luzChuva, 0, 0.36, -2.25);
   const brilhoMat = new THREE.SpriteMaterial({ map: brilhoTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 });
   const brilhoChuva = brilhoMat.clone();
   for (const [x, y, z, s, m] of [[0.575, 0.92, -2.5, 0.7, brilhoMat], [-0.575, 0.92, -2.5, 0.7, brilhoMat], [0, 0.36, -2.3, 0.85, brilhoChuva]]) {
-    const sp = new THREE.Sprite(m); sp.position.set(x, y, z); sp.scale.set(s, s, s); g.add(sp);
+    const sp = new THREE.Sprite(m); sp.position.set(x, y, z); sp.scale.set(s, s, s); if (m === brilhoMat) sp.userData.parte = 'asaT'; g.add(sp);
   }
 
   // suspensão (braços finos)
@@ -276,7 +331,14 @@ function makeCar(cor, num, cor2 = '#f2f2f2', desenho = 'classico', rend) {
   // números no bico e nas placas da asa traseira
   const nt = numeroTex(num), dm = new THREE.MeshBasicMaterial({ map: nt, transparent: true });
   const n1 = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), dm); n1.position.set(0, 0.54, 1.5); n1.rotation.x = -Math.PI / 2 + 0.18; n1.userData.fica = true; g.add(n1);
-  for (const s of [-1, 1]) { const n2 = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), dm); n2.position.set(s * 0.594, 0.82, -2.22); n2.rotation.y = s * Math.PI / 2; n2.userData.fica = true; g.add(n2); }
+  for (const s of [-1, 1]) { const n2 = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), dm); n2.position.set(s * 0.594, 0.82, -2.22); n2.rotation.y = s * Math.PI / 2; n2.userData.fica = true; n2.userData.parte = 'asaT'; g.add(n2); }
+
+  // emojis: fileira atrás da asa (a parte que mais aparece na corrida) e um de cada lado da barbatana
+  if (emojis.length) {
+    const t = emojiTex(emojis), am = new THREE.MeshBasicMaterial({ map: t.fila, transparent: true, depthWrite: false }), bm = new THREE.MeshBasicMaterial({ map: t.um, transparent: true, depthWrite: false });
+    const fila = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.22), am); fila.position.set(0, 1.04, -2.47); fila.rotation.y = Math.PI; fila.userData.fica = true; fila.userData.parte = 'asaT'; g.add(fila);
+    for (const s of [-1, 1]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), bm); q.position.set(s * 0.016, 0.83, -1.63); q.rotation.y = s * Math.PI / 2; q.userData.fica = true; g.add(q); }
+  }
 
   juntarPecas(g);
   g.userData = { rodas, luzMat, luzChuva, brilhoMat, brilhoChuva, cabeca: [helmet, viseira], cor, cor2 };

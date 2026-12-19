@@ -22,36 +22,6 @@ function garrafaMesh() {
   const bico = new THREE.Object3D(); bico.position.y = 0.38; g.add(bico);
   g.userData.bico = bico; return g;
 }
-// Piloto de macacão na cor do carro, boné na cor dos detalhes. Frente = +z.
-function pilotoMesh(cor, cor2) {
-  const g = new THREE.Group();
-  const mac = new THREE.MeshStandardMaterial({ color: cor, roughness: 0.65 });
-  const det = new THREE.MeshStandardMaterial({ color: cor2, roughness: 0.5 });
-  const pele = new THREE.MeshStandardMaterial({ color: '#e2ad84', roughness: 0.7 });
-  const preto = new THREE.MeshStandardMaterial({ color: '#1b1b1f', roughness: 0.6 });
-  const add = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-  for (const s of [-1, 1]) {
-    add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.85, 0.24), mac), s * 0.12, 0.47, 0);
-    add(new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.1, 0.32), preto), s * 0.12, 0.05, 0.04);
-  }
-  add(new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.22, 0.72, 14), mac), 0, 1.24, 0);
-  add(new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.08, 14), det), 0, 0.9, 0);
-  add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.03), det), 0, 1.38, 0.255);
-  add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.1, 10), pele), 0, 1.63, 0);
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), pele), 0, 1.79, 0);
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.158, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), det), 0, 1.81, 0);
-  add(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.17), det), 0, 1.83, 0.17);
-  for (const s of [-1, 1]) add(new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), preto), s * 0.055, 1.8, 0.135); // olhos
-  const bracos = [];
-  for (const s of [-1, 1]) {
-    const piv = new THREE.Group(); piv.position.set(s * 0.34, 1.52, 0); g.add(piv);
-    const b = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.62, 0.13), mac); b.position.y = -0.31; b.castShadow = true; piv.add(b);
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), pele); m.position.y = -0.66; piv.add(m);
-    bracos.push(piv);
-  }
-  g.userData.bracos = bracos; // [esquerdo, direito] do ponto de vista do piloto: -x e +x
-  return g;
-}
 function podioTex(n) {
   const cores = ['', ['#ffe066', '#c99700'], ['#f1f3f5', '#9aa3ad'], ['#f0b27a', '#a85a22']][n];
   return canvasTex(256, 256, (g, w, h) => {
@@ -109,11 +79,11 @@ function iniciarCerimonia() {
 
   const pilotos = top.map((c, i) => {
     if (!c) return null;
-    const u = c.mesh.userData, pl = pilotoMesh(u.cor, u.cor2 || '#f2f2f2'), [x, h] = DEG[i + 1];
-    pl.position.set(x, 0.3 + h, 0); grp.add(pl);
+    const u = c.mesh.userData, pl = pessoaMesh(u.cor, u.cor2 || '#f2f2f2', visualPiloto(c)), [x, h] = DEG[i + 1];
+    pl.scale.multiplyScalar(1.25); pl.position.set(x, 0.3 + h, 0); grp.add(pl); // um pouco maiores, para os rostos aparecerem
     const tr = trofeuMesh(['#f2c230', '#d6dbe0', '#cd7f45'][i], i === 0 ? 1.35 : 1.05);
-    tr.rotation.x = Math.PI; tr.position.y = -0.7; tr.scale.multiplyScalar(0.001); pl.userData.bracos[1].add(tr);
-    const gf = garrafaMesh(); gf.rotation.x = Math.PI; gf.position.y = -0.68; pl.userData.bracos[0].add(gf);
+    tr.rotation.x = Math.PI; tr.position.set(0.02, -0.66, 0.045); tr.scale.multiplyScalar(0.001); pl.userData.bracos[1].add(tr);
+    const gf = garrafaMesh(); gf.rotation.x = Math.PI; gf.position.set(-0.02, -0.5, 0.06); pl.userData.bracos[0].add(gf);
     return { pl, tr, gf, esc: i === 0 ? 1.35 : 1.05, fase: i * 0.7, x, base: 0.3 + h };
   });
   place(grp, PODIO_S, 0, Math.PI); scene.add(grp); grp.updateMatrixWorld(true);
@@ -181,6 +151,8 @@ function podioUpdate(dt) {
     bE.rotation.x = -(0.4 + 0.3 * Math.sin(t * 5 + i)) * (1 - kg) - 2.1 * kg;
     bE.rotation.z = -0.2 * (1 - kg) + Math.sin(t * 2.2 + i) * 0.25 * kg;
     p.pl.rotation.y = kg * (i === 0 ? Math.sin(t * 0.9) * 0.6 : i === 1 ? 0.5 : -0.5); // 2º e 3º viram para o vencedor
+    // a cabeça olha em volta, comemorando
+    p.pl.userData.cabeca.rotation.set(-0.12 * e + Math.sin(t * 2.1 + i) * 0.06, Math.sin(t * 1.3 + i * 2) * 0.3, Math.sin(t * 1.7 + i) * 0.06);
     // champanhe saindo do bico da garrafa
     if (kg > 0.8 && dt > 0) {
       C.grp.updateMatrixWorld(true);
@@ -214,7 +186,8 @@ function podioUpdate(dt) {
 function cameraPodio(dt) {
   const C = cerimonia, t = C.t, k = clamp(t / 6, 0, 1), e = k * k * (3 - 2 * k);
   // com o resultado aberto a câmera sobe um pouco para o pódio aparecer acima do quadro
-  const dist = 17 - 6.5 * e, alt = 4.2 - 1.5 * e, lado = Math.sin(t * 0.3) * 3.2;
+  const dist = 17 - (camera.aspect > 1.1 ? 8.5 : 6.5) * e, // em tela larga dá para chegar mais perto
+     alt = 4.2 - 1.5 * e, lado = Math.sin(t * 0.3) * 3.2;
   C.grp.updateMatrixWorld(true);
   camera.fov = 50;
   camera.position.copy(tmpA.set(lado, alt, dist).applyMatrix4(C.grp.matrixWorld));

@@ -12,7 +12,7 @@ const PNEUS = {
 function cfDe(c) {
   const pn = c.pneu || 'macio', d = c.desg || 0, chuva = pn === 'chuva';
   const base = chuva ? 1 + 0.22 * (1 - molhado) : PNEUS[pn].grip;
-  return CF * base * (1 + molhado * (chuva ? 0.08 : 0.55)) * (1 + 0.6 * d * d);
+  return CF * base * (1 + molhado * (chuva ? 0.08 : 0.55)) * (1 + 0.6 * d * d) * (1 + 0.3 * (c.dano || 0));
 }
 const freioDe = c => 1 - (c.pneu === 'chuva' ? 0.05 : 0.25) * molhado;
 function gastarPneu(c, ds) { c.desg = Math.min(1, (c.desg || 0) + ds / (L * PNEUS[c.pneu].vida())); }
@@ -29,7 +29,7 @@ function pneusLargada() {
 const BOX_ENT = LINE_S - 45, BOX_SAI = LINE_S + 125, BOX_D = -(HW + 6.5), VPIT = 22;
 const boxS = c => LINE_S + 35 + c.slot * 8;
 const sLap = c => ((c.dist % L) + L) % L;
-let avisoPneu = false, boxGrp = null, equipe = [];
+let avisoPneu = false, boxGrp = null, equipe = [], equipeT = 0;
 
 function construirBoxes() {
   const i0 = Math.floor((BOX_ENT - 8) / DS), i1 = Math.ceil((BOX_SAI + 8) / DS), dentro = i => i >= i0 && i <= i1;
@@ -49,13 +49,16 @@ function construirBoxes() {
 }
 // equipe do jogador no box dele, com as cores do carro
 function montarBox(cor, cor2) {
-  if (boxGrp) { scene.remove(boxGrp); boxGrp.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+  if (boxGrp) { scene.remove(boxGrp); descartarPessoas(boxGrp); }
   boxGrp = new THREE.Group(); equipe = [];
   const s = LINE_S + 35 + 7 * 8;
-  for (const [ds, dd] of [[-2.2, -3.4], [2.2, -3.4], [-2.2, 2.6], [2.2, 2.6]]) {
-    const pl = pilotoMesh(cor, cor2), o = sample(s + ds, {});
-    const d = BOX_D + dd; pl.position.set(o.x + o.tz * d, 0, o.z - o.tx * d); pl.rotation.y = Math.atan2(o.tx, o.tz) + (dd < 0 ? -Math.PI / 2 : Math.PI / 2);
-    pl.userData.casa = pl.position.clone(); pl.userData.dir = new THREE.Vector3(o.tz, 0, -o.tx).multiplyScalar(dd < 0 ? 1.4 : -1.4);
+  // quatro mecânicos, um por roda: [ao longo do box, para o lado, roda (m), quem é]
+  for (const [ds, dd, roda, quem] of [[-2.2, -3.4, -1.35, { mulher: true, visual: 1, capacete: true }], [2.2, -3.4, 1.6, { visual: 3 }], [-2.2, 2.6, -1.35, { visual: 1, capacete: true }], [2.2, 2.6, 1.6, { mulher: true, visual: 0 }]]) {
+    const pl = pessoaMesh(cor, cor2, { ...quem, papel: 'mecanico' }), o = sample(s + ds, {});
+    const d = BOX_D + dd; pl.position.set(o.x + o.tz * d, 0, o.z - o.tx * d); pl.rotation.y = Math.atan2(o.tx, o.tz) + (dd < 0 ? Math.PI / 2 : -Math.PI / 2);
+    pl.userData.casa = pl.position.clone(); pl.userData.k = 0;
+    // onde ele ajoelha para trabalhar: ao lado da roda dele
+    const r = sample(s + roda, {}), dr = BOX_D + Math.sign(dd) * 1.85; pl.userData.posto = new THREE.Vector3(r.x + r.tz * dr, 0, r.z - r.tx * dr);
     boxGrp.add(pl); equipe.push(pl);
   }
   scene.add(boxGrp);
@@ -63,15 +66,20 @@ function montarBox(cor, cor2) {
 function equipeUpdate(t) {
   const trabalhando = P && P.pit && P.pit.fase === 'troca';
   equipe.forEach((pl, i) => {
-    pl.position.copy(pl.userData.casa); if (trabalhando) pl.position.add(pl.userData.dir);
-    pl.position.y = trabalhando ? Math.abs(Math.sin(t * 9 + i)) * 0.08 : 0;
-    const [bE, bD] = pl.userData.bracos; bE.rotation.x = bD.rotation.x = trabalhando ? -1.3 + Math.sin(t * 12 + i) * 0.3 : 0;
+    const u = pl.userData, dt = clamp(t - equipeT, 0, 0.1);
+    u.k = clamp(u.k + (trabalhando ? dt : -dt) * 2.8, 0, 1); const k = u.k * u.k * (3 - 2 * u.k);
+    pl.position.lerpVectors(u.casa, u.posto, k); pl.position.y = ajoelhar(pl, clamp(k * 2 - 1, 0, 1));
+    const [bE, bD] = u.bracos, treme = k > 0.95 ? Math.sin(t * 38 + i) * 0.05 : 0, calma = Math.sin(t * 1.6 + i * 1.7);
+    bE.rotation.x = -0.95 * k + treme + calma * 0.04; bD.rotation.x = -0.85 * k - treme + calma * 0.04;
+    bE.rotation.z = 0.3 * k; bD.rotation.z = -0.2 * k;
+    u.cabeca.rotation.set(0.35 * k, calma * 0.35 * (1 - k), 0);
   });
+  equipeT = t;
 }
 
 // Pede para entrar no box na próxima passada pela entrada.
 function pedirBox() {
-  if (state !== 'corrida' || P.pit) return;
+  if (state !== 'corrida' || P.pit || P.abandonou) return;
   P.querBox = !P.querBox;
   aviso(P.querBox ? 'BOX NESTA VOLTA 🔧' : 'BOX CANCELADO');
   if (P.querBox) narrar('box', {}, 2);
@@ -85,7 +93,7 @@ function checarBox(c) {
     if (c.decidiuVolta !== volta) {
       c.decidiuVolta = volta;
       const molhadoErrado = molhado > 0.4 && c.pneu !== 'chuva', secoErrado = molhado < 0.15 && chuvaI < 0.1 && c.pneu === 'chuva';
-      c.querBox = voltasFaltando(c) > 0.6 && (c.desg > 0.62 || ((molhadoErrado || secoErrado) && Math.random() < 0.7));
+      c.querBox = voltasFaltando(c) > 0.6 && (c.desg > 0.62 || c.dano >= 0.5 || ((molhadoErrado || secoErrado) && Math.random() < 0.7));
     }
   }
   if (c.querBox && s > BOX_ENT && s < BOX_ENT + 25) {
@@ -104,15 +112,16 @@ function pitUpdate(c, dt) {
     if (c.dist >= p.alvo - 0.4) {
       c.dist = p.alvo; c.v = 0;
       if (c === P) { p.fase = 'escolha'; p.t = 0; mostrarEscolhaPneu(); }
-      else { p.fase = 'troca'; p.t = 0; p.dur = 2.4 + Math.random() * 0.9; p.novo = pneuSugerido(c); }
+      else { p.fase = 'troca'; p.t = 0; p.dur = 2.4 + Math.random() * 0.9 + tempoConserto(c); p.novo = pneuSugerido(c); }
     }
   } else if (p.fase === 'escolha') {
     alvoV = 0; if (p.t > 6) escolherPneu(pneuSugerido(P));
   } else if (p.fase === 'troca') {
     alvoV = 0;
     if (p.t >= p.dur) {
+      const consertou = c.dano > 0; if (consertou) consertar(c);
       c.pneu = p.novo; c.desg = 0; p.fase = 'sai'; p.t = 0;
-      if (c === P) { aviso('PNEUS ' + PNEUS[c.pneu].nome + ' · VAI! 🟢'); beep(880, 0.25); avisoPneu = false; }
+      if (c === P) { aviso((consertou ? 'CARRO CONSERTADO' : 'PNEUS ' + PNEUS[c.pneu].nome) + ' · VAI! 🟢'); beep(880, 0.25); avisoPneu = false; }
     }
   } else if (p.fase === 'sai') {
     if (c.dist > p.saida - 30) alvoD = c === P ? -HW + 3 : c.lane;
@@ -133,19 +142,19 @@ function mostrarEscolhaPneu() {
 function escolherPneu(nome) {
   if (!P.pit || P.pit.fase !== 'escolha') return;
   $('boxEsc').hidden = true;
-  Object.assign(P.pit, { fase: 'troca', t: 0, dur: 2.3, novo: nome });
+  Object.assign(P.pit, { fase: 'troca', t: 0, dur: 2.3 + tempoConserto(P), novo: nome });
 }
 
 /* ================= DRS (asa aberta) ================= */
 // Liga nas retas quando o carro da frente está a menos de 1 segundo.
 function frenteDe(c) {
   let f = null, gap = 1e9;
-  for (const o of carros) { if (o === c || o.pit) continue; const g = o.dist - c.dist; if (g > 0 && g < gap) { gap = g; f = o; } }
+  for (const o of carros) { if (o === c || o.pit || o.abandonou) continue; const g = o.dist - c.dist; if (g > 0 && g < gap) { gap = g; f = o; } }
   return [f, gap];
 }
 function naReta(dist, frente) { for (let a = 0; a <= frente; a += 15) if (curvaPerto[Math.floor(((((dist + a) % L) + L) % L) / DS) % N]) return false; return true; }
 function drsDisponivel(c) {
-  if (state !== 'corrida' || raceTime < 8 || molhado > 0.4 || sc || c.pit || c.v < 30) return false;
+  if (state !== 'corrida' || raceTime < 8 || molhado > 0.4 || sc || c.pit || c.abandonou || c.v < 30) return false;
   const [f, gap] = frenteDe(c);
   return !!f && gap / Math.max(c.v, 10) < 1 && naReta(c.dist, 90);
 }
@@ -165,15 +174,16 @@ function safetyCarLargada() {
   // de vez em quando um rival bate sozinho no meio da corrida
   incidente = Math.random() < 0.35 ? { f: 0.2 + Math.random() * 0.4 } : null;
 }
-function lider() { let l = carros[0]; for (const c of carros) if (c.dist > l.dist) l = c; return l; }
+function lider() { let l = null; for (const c of carros) if (!c.abandonou && (!l || c.dist > l.dist)) l = c; return l || P; }
 function bateuForte(c) {
   if (scUsado || state !== 'corrida' || voltasFaltando(lider()) < 1 || Math.random() > 0.6) return;
   chamarSafetyCar();
 }
 function rivalBate() {
-  const cand = carros.filter(c => c !== P && !c.pit && c !== lider());
+  const cand = carros.filter(c => c !== P && !c.pit && !c.abandonou && c !== lider());
   if (!cand.length) return;
   const c = cand[Math.floor(Math.random() * cand.length)];
+  if (danosOn) { if (rivaisFora() < MAX_ABANDONOS) abandonar(c, 'batida'); return; }
   c.batido = 6; c.v = 0; c.d = (c.d >= 0 ? 1 : -1) * (HW + 4);
   aviso(`BATIDA! ${c.nome.toUpperCase()} NO MURO 💥`); narrar('batidaRival', {}, 3); ruido();
   setTimeout(chamarSafetyCar, 1200);
@@ -236,10 +246,11 @@ function estrategiaUpdate(dt) {
     checarBox(c); drsUpdate(c);
     if (!c.pit) gastarPneu(c, c.v * dt);
   }
-  if (!avisoPneu && P.desg > 0.75 && !P.pit && voltasFaltando(P) > 0.4) { avisoPneu = true; aviso('PNEUS GASTOS! APERTE BOX 🔧'); narrar('pneu', {}, 2); }
+  if (!avisoPneu && !P.abandonou && P.desg > 0.75 && !P.pit && voltasFaltando(P) > 0.4) { avisoPneu = true; aviso('PNEUS GASTOS! APERTE BOX 🔧'); narrar('pneu', {}, 2); }
   scUpdate(dt); equipeUpdate(raceTime);
 }
 function estrategiaHud() {
+  danosHud();
   const pn = PNEUS[P.pneu || 'macio'], vida = Math.round(100 * (1 - (P.desg || 0)));
   setTxt('hPneu', pn.nome); setTxt('hDesg', vida + '%');
   const cor = vida < 25 ? '#ff4d4d' : vida < 50 ? '#ffb020' : '#7dff9a';

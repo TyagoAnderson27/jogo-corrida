@@ -36,6 +36,7 @@
 <div class="estrat" id="estrat">
   <button class="tag" id="bBox" type="button" aria-label="Pedir parada nos boxes">🔧 BOX</button>
   <button class="tag" id="bDrs" type="button" aria-label="Abrir a asa (DRS)">💨 DRS</button>
+  <span class="tag" id="tDano" hidden></span>
   <span class="tag sc" id="tSc" hidden>🟡 SAFETY CAR</span>
 </div>
 <div class="box-esc" id="boxEsc" hidden>
@@ -63,6 +64,11 @@
     <div class="logo"><span>TURBO</span> GP<sup>3D</sup></div>
     <p class="sub" id="subMenu">22 pistas · 8 carros · 3 voltas</p>
     <label class="campo">Nome do piloto<input id="iNome" maxlength="14" placeholder="Seu nome" autocomplete="off"></label>
+    <div class="campo">Quem pilota
+      <div class="chips" id="pilChips" role="group" aria-label="Quem pilota">
+        <button type="button" data-p="mulher">👩 Pilota</button><button type="button" data-p="homem">👨 Piloto</button>
+      </div>
+    </div>
     <div class="duas">
       <label class="campo">Número<input id="iNum" type="number" min="1" max="99" inputmode="numeric" value="7"></label>
       <div class="campo">Dificuldade
@@ -91,6 +97,11 @@
         </div>
       </div>
     </div>
+    <div class="campo">Danos e abandonos 💥 <small class="mini">(batidas quebram o carro; o box conserta)</small>
+      <div class="chips" id="danChips" role="group" aria-label="Danos e abandonos">
+        <button type="button" data-d="on">Ligado</button><button type="button" data-d="off">Desligado</button>
+      </div>
+    </div>
     <div class="campo">Carro fantasma 👻 <small class="mini">(sua melhor volta em cada pista)</small>
       <div class="chips" id="fanChips" role="group" aria-label="Carro fantasma">
         <button type="button" data-f="on">Ligado</button><button type="button" data-f="off">Desligado</button>
@@ -98,6 +109,8 @@
     </div>
     <div class="vitrine"><canvas id="vitrine" aria-label="Seu carro, em 3D"></canvas><small>↔ arraste para girar</small></div>
     <div class="campo">Desenho<div class="desenhos" id="desenhos" role="group" aria-label="Desenho da pintura"></div></div>
+    <div class="campo">Emojis no carro <small class="mini">(escolha até 3)</small><div class="emojis" id="emojis" role="group" aria-label="Emojis no carro"></div>
+      <button class="link" id="bSemEmoji" type="button" hidden>Tirar os emojis</button></div>
     <div class="campo">Cor do carro<div class="cores" id="cores" role="group" aria-label="Cor do carro"></div></div>
     <div class="campo">Cor dos detalhes<div class="cores" id="cores2" role="group" aria-label="Cor dos detalhes"></div></div>
     <div class="campo">Música
@@ -182,7 +195,7 @@ document.getElementById('bInstalar').onclick = function () {
 // Carrega o Three.js e depois os arquivos do jogo, em ordem.
 import * as THREE from 'three';
 window.THREE = THREE;
-for (const nome of ['base', 'pistas', 'carro', 'corrida', 'clima', 'som', 'narrador', 'podio', 'estrategia', 'replay', 'vitrine', 'jogo']) {
+for (const nome of ['base', 'pistas', 'carro', 'corrida', 'clima', 'som', 'narrador', 'bonecos', 'podio', 'estrategia', 'danos', 'replay', 'vitrine', 'jogo']) {
   await new Promise((ok, falha) => {
     const s = document.createElement('script');
     s.src = `js/${nome}.js`; s.onload = ok; s.onerror = () => falha(new Error('Não carregou js/' + nome + '.js'));

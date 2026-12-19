@@ -30,7 +30,7 @@ function vitrineIniciar() {
 function vitrineCarro() {
   if (!vit) return;
   if (vit.carro) { vit.sc.remove(vit.carro); vit.carro.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-  vit.carro = makeCar(cfg.cor, String(cfg.num), cfg.cor2, cfg.desenho, vit.r);
+  vit.carro = makeCar(cfg.cor, String(cfg.num), cfg.cor2, cfg.desenho, vit.r, cfg.emojis);
   for (const rd of vit.carro.userData.rodas) rd.piv.rotation.y = 0.25 * (rd.frente ? 1 : 0);  // rodas da frente esterçadas, pose de foto
   vit.sc.add(vit.carro);
 }
@@ -80,7 +80,8 @@ function atualizarSeletores() {
   for (const b of $('cores').children) b.innerHTML = carrinhoSvg(b.dataset.hex, cfg.cor2);
   for (const b of $('cores2').children) b.innerHTML = carrinhoSvg(cfg.cor, b.dataset.hex);
   for (const b of $('desenhos').children) miniDesenho(b.firstChild, b.dataset.d);
-  marcar($('cores'), b => b.dataset.hex === cfg.cor); marcar($('cores2'), b => b.dataset.hex === cfg.cor2); marcar($('desenhos'), b => b.dataset.d === cfg.desenho);
+  marcar($('cores'), b => b.dataset.hex === cfg.cor); marcar($('cores2'), b => b.dataset.hex === cfg.cor2); marcar($('desenhos'), b => b.dataset.d === cfg.desenho); marcar($('emojis'), b => cfg.emojis.includes(b.dataset.e));
+  $('bSemEmoji').hidden = !cfg.emojis.length;
 }
 function mudouCarro() { salvar(); atualizarSeletores(); vitrineCarro(); montarGrid(); }
 function montarSeletores() {
@@ -97,5 +98,12 @@ function montarSeletores() {
     b.append(cv, nome); b.onclick = () => { cfg.desenho = d; mudouCarro(); };
     $('desenhos').appendChild(b);
   }
+  for (const [e, nome] of EMOJIS) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.e = e; b.textContent = e; b.title = nome; b.setAttribute('aria-label', nome);
+    // toca para pôr, toca de novo para tirar; o quarto entra no lugar do mais antigo
+    b.onclick = () => { cfg.emojis = cfg.emojis.includes(e) ? cfg.emojis.filter(x => x !== e) : [...cfg.emojis, e].slice(-MAX_EMOJIS); mudouCarro(); };
+    $('emojis').appendChild(b);
+  }
+  $('bSemEmoji').onclick = () => { cfg.emojis = []; mudouCarro(); };
   atualizarSeletores();
 }

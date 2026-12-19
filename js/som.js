@@ -99,7 +99,7 @@ function somTick(dt) {
     return;
   }
   const v = P.v, g = marchaDe(v), corre = state === 'corrida';
-  const acel = (corre || state === 'largada') && keys.up;
+  const acel = (corre || state === 'largada') && keys.up && !P.abandonou;
   let rpm;
   if (state === 'largada') { giroLargada += ((keys.up ? 0.85 : 0.24) - giroLargada) * Math.min(1, dt * (keys.up ? 5 : 3)); rpm = giroLargada; }
   else rpm = rpmDe(v, g);
@@ -136,7 +136,7 @@ function somTick(dt) {
   const s = ((P.dist % L) + L) % L, perto = s > 20 && s < 320;
   alvo(A.torc.g.gain, (perto ? 0.05 : 0) + torcidaExtra, 0.25); torcidaExtra = Math.max(0, torcidaExtra - dt * 0.06);
   let best = null, bd = 1e9;
-  for (const c of carros) { if (c === P) continue; const dd = Math.abs(c.dist - P.dist); if (dd < bd) { bd = dd; best = c; } }
+  for (const c of carros) { if (c === P || c.abandonou) continue; const dd = Math.abs(c.dist - P.dist); if (dd < bd) { bd = dd; best = c; } }
   if (best && bd < 70) {
     const rr = state === 'largada' ? 0.24 : rpmDe(best.v, marchaDe(best.v));
     const rel = (P.v - best.v) * Math.sign(best.dist - P.dist), dop = 1 + clamp(rel / 80, -0.18, 0.18), fr = freqMotor(rr) * dop;

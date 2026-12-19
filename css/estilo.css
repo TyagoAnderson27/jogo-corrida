@@ -23,7 +23,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .luzes i{width:30px;height:30px;border-radius:50%;background:#3a0c0c;box-shadow:inset 0 -3px 6px rgba(0,0,0,.6)}
 .luzes i.on{background:radial-gradient(circle at 40% 35%,#ff8a8a,#ff1a1a 55%,#a00);box-shadow:0 0 18px #ff2a2a}
 
-.aviso{position:fixed;top:38%;left:50%;transform:translate(-50%,-50%);font-size:clamp(28px,7vw,64px);font-weight:900;font-style:italic;text-shadow:0 4px 0 rgba(0,0,0,.35),0 0 30px rgba(0,0,0,.4);pointer-events:none;opacity:0;white-space:nowrap}
+.aviso{position:fixed;top:38%;left:50%;transform:translate(-50%,-50%);font-size:clamp(28px,7vw,64px);font-weight:900;font-style:italic;text-shadow:0 4px 0 rgba(0,0,0,.35),0 0 30px rgba(0,0,0,.4);pointer-events:none;opacity:0;width:max-content;max-width:94vw;text-align:center;line-height:1.1}
 .aviso.mostra{animation:aviso 1.8s ease-out forwards}
 @keyframes aviso{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}22%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%)}}
 
@@ -71,7 +71,11 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .desenhos button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 5px;border-radius:8px;background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.12);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);font-size:12px;font-weight:800;font-style:italic;text-transform:uppercase;letter-spacing:.04em}
 .desenhos button canvas{width:100%;max-width:120px;height:auto;aspect-ratio:120/56}
 .desenhos button[aria-pressed="true"]{border-color:#ffd400;background:rgba(255,212,0,.14);color:#ffd400}
-.cores button:focus-visible,.desenhos button:focus-visible,.chips button:focus-visible{outline:2px solid #ffd400;outline-offset:2px}
+.emojis{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;margin-top:6px}
+.emojis button{height:44px;padding:0;font-size:24px;line-height:1;border-radius:10px;background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.12)}
+.emojis button:hover{background:rgba(255,255,255,.12)}
+.emojis button[aria-pressed="true"]{border-color:#ffd400;background:rgba(255,212,0,.2);transform:scale(1.06)}
+.emojis button:focus-visible,.cores button:focus-visible,.desenhos button:focus-visible,.chips button:focus-visible{outline:2px solid #ffd400;outline-offset:2px}
 .btn-go{display:block;width:100%;margin-top:16px;padding:16px;border-radius:16px;background:linear-gradient(180deg,#ff3b3b,#d10000);font-size:20px;font-weight:900;font-style:italic;letter-spacing:.04em;box-shadow:0 8px 0 #7a0000,0 14px 30px rgba(255,0,0,.25);transition:transform .08s}
 .btn-go:active{transform:translateY(4px);box-shadow:0 4px 0 #7a0000}
 .btn-go:focus-visible{outline:3px solid #ffd400;outline-offset:3px}

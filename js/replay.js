@@ -8,7 +8,7 @@ const baseVolta = () => LINE_S + Math.max(0, lapIdx) * L;
 
 function fantasmaLargada() {
   if (fantasma) { scene.remove(fantasma); fantasma.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
-  fantasma = makeCar(cfg.cor, String(cfg.num), cfg.cor2, cfg.desenho);
+  fantasma = makeCar(cfg.cor, String(cfg.num), cfg.cor2, cfg.desenho, undefined, cfg.emojis);
   // tudo transparente, sem sombra
   fantasma.traverse(o => {
     if (!o.isMesh && !o.isSprite) return;
@@ -63,19 +63,21 @@ function replayGravar(dt) {
 }
 function iniciarReplay() {
   if (repBuf.length < 10) { iniciarCerimonia(); return; }
-  const ini = Math.max(repBuf[0].t, repFim - REP_ANTES);
-  replay = { t: ini, fim: repBuf[repBuf.length - 1].t, i: 0, tv: true };
+  const quebrou = resultado.abandono; // abandono: mostra a batida, não a chegada
+  const ini = Math.max(repBuf[0].t, quebrou ? P.abT - 1.8 : repFim - REP_ANTES);
+  replay = { t: ini, fim: repBuf[repBuf.length - 1].t, i: 0, tv: true, fixa: quebrou }; danosReplay(ini);
   for (const id of ['hud', 'mapa', 'ctl', 'retro', 'boxEsc']) $(id).hidden = true;
   $('repTag').hidden = false; $('bRepPula').focus();
   // câmera de TV na beira da pista, logo depois da linha de chegada
-  const o = sample(LINE_S + 22, {}), d = HW + 6;
+  const o = sample(quebrou ? P.dist + 12 : LINE_S + 22, {}), d = !quebrou ? HW + 6 : -P.ab.lado * (dentroTunel(P.dist + 12) ? TUNEL_W - 1.5 : HW + 4);
   replay.cam = new THREE.Vector3(o.x + o.tz * d, 1.8, o.z - o.tx * d); replay.tx = o.tx; replay.tz = o.tz;
 }
-function pularReplay() { if (!replay) return; replay = null; $('repTag').hidden = true; iniciarCerimonia(); }
+function pularReplay() { if (!replay) return; replay = null; danosReplay(Infinity); $('repTag').hidden = true; iniciarCerimonia(); }
 const repA = new THREE.Vector3();
 function replayUpdate(dt) {
   const R = replay; R.t += dt * REP_LENTO;
   if (R.t >= R.fim) { pularReplay(); return; }
+  danosReplay(R.t);
   while (R.i < repBuf.length - 2 && repBuf[R.i + 1].t <= R.t) R.i++;
   const A = repBuf[R.i], B = repBuf[R.i + 1], u = clamp((R.t - A.t) / Math.max(0.001, B.t - A.t), 0, 1);
   carros.forEach((c, i) => {
@@ -89,7 +91,7 @@ function replayUpdate(dt) {
 function cameraReplay() {
   const R = replay, p = P.mesh.position;
   // quando o carro passa pela câmera de TV, troca para a câmera atrás dele
-  if (R.tv && (p.x - R.cam.x) * R.tx + (p.z - R.cam.z) * R.tz > 3) R.tv = false;
+  if (R.tv && !R.fixa && (p.x - R.cam.x) * R.tx + (p.z - R.cam.z) * R.tz > 3) R.tv = false;
   if (R.tv) {
     const dist = Math.max(4, p.distanceTo(R.cam));
     camera.fov = clamp(2 * Math.atan(7 / dist) * 180 / Math.PI, 7, 60);

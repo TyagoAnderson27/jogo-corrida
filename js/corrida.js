@@ -1,7 +1,7 @@
 /* Turbo GP 3D — Estado da corrida, física, poeira, câmeras e minimapa.
    Scripts clássicos carregados em ordem por index.html; compartilham as variáveis globais. */
 /* ================= Estado ================= */
-const cfg = { nome: salvo.nome || '', num: salvo.num || 7, cor: salvo.cor || '#e10600', cor2: salvo.cor2 || '#f2f2f2', desenho: salvo.desenho || 'classico', dif: salvo.dif || 'normal', voltas: salvo.voltas || 3, clima: salvo.clima || 'muda' };
+const cfg = { nome: salvo.nome || '', num: salvo.num || 7, cor: salvo.cor || '#e10600', cor2: salvo.cor2 || '#f2f2f2', desenho: salvo.desenho || 'classico', emojis: salvo.emojis || [], piloto: salvo.piloto || 'mulher', dif: salvo.dif || 'normal', voltas: salvo.voltas || 3, clima: salvo.clima || 'muda' };
 // pista molhada (0 = seca, 1 = encharcada): o carro escorrega mais nas curvas e freia menos
 let molhado = 0;
 let state = 'menu', camModo = salvo.cam || 'tv';
@@ -10,29 +10,31 @@ let raceTime = 0, lapStart = 0, lapIdx = -1, bestRace = Infinity, resultado = nu
 let luzT = 0, luzOn = 0, luzHold = 0, fimT = 0, shake = 0, orbita = 0, tunelF = 0;
 const keys = { left: false, right: false, up: false, down: false, tras: false };
 
-function novoCarro(cor, num, slot, nome, cor2, desenho) {
-  const mesh = makeCar(cor, String(num), cor2, desenho); scene.add(mesh);
-  return { mesh, nome, slot, dist: LINE_S - 12 - slot * 9, d: slot % 2 ? -3.2 : 3.2, v: 0, ddot: 0, steer: 0, lane: slot % 2 ? -3 : 3, vmax: VMAX, yaw: 0, fora: false, grip: 0 };
+function novoCarro(cor, num, slot, nome, cor2, desenho, emojis) {
+  const mesh = makeCar(cor, String(num), cor2, desenho, undefined, emojis); scene.add(mesh);
+  return { mesh, nome, slot, dist: LINE_S - 12 - slot * 9, d: slot % 2 ? -3.2 : 3.2, v: 0, ddot: 0, steer: 0, lane: slot % 2 ? -3 : 3, vmax: VMAX, yaw: 0, fora: false, grip: 0, dano: 0, perdidas: [], abandonou: false, giro: 0, tomba: 0 };
 }
 function montarGrid() {
+  limparDanos();
   for (const c of carros) { scene.remove(c.mesh); c.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   carros = [];
   const pint = PINTURAS.filter(p => p[0] !== cfg.cor), nums = NUMS.filter(n => n !== cfg.num);
   for (let g = 0; g < 7; g++) { const c = novoCarro(pint[g][0], nums[g], g, RIVAIS[g], pint[g][1], DESENHOS[(g + 1) % DESENHOS.length][0]); c.vmax = VMAX * (0.95 - g * 0.018) * DIFS[cfg.dif] * (0.975 + Math.random() * 0.05); carros.push(c); }
-  P = novoCarro(cfg.cor, cfg.num, 7, cfg.nome || 'Você', cfg.cor2, cfg.desenho); carros.push(P);
+  P = novoCarro(cfg.cor, cfg.num, 7, cfg.nome || 'Você', cfg.cor2, cfg.desenho, cfg.emojis); carros.push(P);
   for (const c of carros) poseCar(c, 0);
 }
 const progresso = c => c.dist - LINE_S;
 
 /* ================= Física ================= */
 function playerUpdate(dt, corre) {
+  if (P.abandonou) { abandonoUpdate(P, dt); P.fora = Math.abs(P.d) > HW + 1.4; P.grip = 0; return; }
   if (P.pit) { pitUpdate(P, dt); P.fora = false; P.grip = 0; return; }
   const o = sample(P.dist); const v = P.v, cf = cfDe(P);
   const inp = corre ? (keys.left ? 1 : 0) - (keys.right ? 1 : 0) : 0;
   P.steer += (inp - P.steer) * Math.min(1, dt * 9);
   let ddot = P.steer * STEER * Math.min(1, v / 25) - o.k * v * v * cf;
   const fora = Math.abs(P.d) > HW + 1.4;
-  const vmax = VMAX * (P.drs ? 1.08 : 1);
+  const vmax = VMAX * (P.drs ? 1.08 : 1) * (1 - 0.1 * P.dano);
   if (corre && keys.up) P.v += ACC * (P.drs ? 1.25 : 1) * (1 - 0.55 * v / vmax) * dt;
   else if (corre && keys.down) P.v -= BRK * freioDe(P) * dt;
   else P.v -= DRAG * (corre ? 1 : 2.5) * dt;
@@ -41,13 +43,14 @@ function playerUpdate(dt, corre) {
   P.v = clamp(P.v, 0, Math.min(vmax, limiteSC(P)));
   P.d += ddot * dt; P.ddot = ddot;
   const lim = dentroTunel(P.dist) ? TUNEL_W - 1.1 : WALL;
-  if (Math.abs(P.d) > lim) { P.d = Math.sign(P.d) * lim; P.ddot = 0; if (P.v > 12) { if (P.v > 45) bateuForte(P); P.v *= 0.55; batida(); } }
+  if (Math.abs(P.d) > lim) { P.d = Math.sign(P.d) * lim; P.ddot = 0; if (P.v > 12) { const vb = P.v; if (vb > 45) bateuForte(P); P.v *= 0.55; batida(); danificar(P, danoMuro(vb), { lado: Math.sign(P.d) }); } }
   P.dist += P.v * dt; P.fora = fora; P.grip = Math.abs(o.k * v * v * cf) / STEER;
 }
 function aiUpdate(c, dt) {
+  if (c.abandonou) { abandonoUpdate(c, dt); return; }
   if (c.pit) { pitUpdate(c, dt); return; }
   if (c.batido > 0) { c.batido -= dt; c.v = 0; c.ddot = 0; if (c.batido <= 0) c.d = clamp(c.d, -HW + 1.3, HW - 1.3); return; }
-  let alvo = Math.min(c.vmax * (c.drs ? 1.05 : 1), limiteSC(c)); const cf = cfDe(c), brk = AI_BRK * freioDe(c);
+  let alvo = Math.min(c.vmax * (c.drs ? 1.05 : 1) * (1 - 0.1 * c.dano), limiteSC(c)); const cf = cfDe(c), brk = AI_BRK * freioDe(c);
   for (let a = 0; a <= 160; a += 10) {
     const k = Math.max(1e-4, Math.abs(kAt(c.dist + a)));
     const vs = Math.sqrt(STEER / (cf * k)) * 0.92;
@@ -72,15 +75,17 @@ function aiUpdate(c, dt) {
   c.dist += c.v * dt;
 }
 function colisoes() {
+  colidirQuebrados();
   for (let i = 0; i < carros.length; i++) for (let j = i + 1; j < carros.length; j++) {
     const a = carros[i], b = carros[j];
-    if (a.pit || b.pit) continue;
+    if (a.pit || b.pit || a.abandonou || b.abandonou) continue;
     let fr = a, tr = b; if (b.dist > a.dist) { fr = b; tr = a; }
     if (fr.dist - tr.dist < 4.9 && Math.abs(fr.d - tr.d) < 1.9) {
-      if (tr.v > fr.v) tr.v = fr.v * 0.92;
+      const dv = tr.v - fr.v; if (dv > 0) tr.v = fr.v * 0.92;
       tr.dist = fr.dist - 4.9;
       const push = (fr.d >= tr.d ? 1 : -1) * Math.min(0.12, (1.9 - Math.abs(fr.d - tr.d)) * 0.5); fr.d += push; tr.d -= push;
       if (fr === P || tr === P) batida();
+      danoColisao(fr, tr, dv);
     }
   }
 }
@@ -90,7 +95,7 @@ function poseCar(c, dt) {
   c.mesh.position.set(o.x + o.tz * c.d, 0, o.z - o.tx * c.d);
   c.ddotS = (c.ddotS || 0) + (c.ddot - (c.ddotS || 0)) * Math.min(1, dt * 8);
   const yaw = Math.atan2(o.tx, o.tz) + Math.atan2(c.ddotS, Math.max(c.v, 15));
-  c.yaw = yaw; c.mesh.rotation.set(0, yaw, -c.steer * 0.025 * (c.v / VMAX));
+  c.yaw = yaw; c.mesh.rotation.set(0, yaw + c.giro, -c.steer * 0.025 * (c.v / VMAX) + c.tomba);
   for (const r of c.mesh.userData.rodas) { r.spin.rotation.x += c.v / r.r * dt; if (r.frente) r.piv.rotation.y = c.steer * 0.32; }
   luzesCarro(c, dt);
 }
@@ -193,7 +198,7 @@ function desenharMapa() {
   mctx.clearRect(0, 0, 260, 260); mctx.drawImage(mapaBase, 0, 0);
   for (const c of carros) {
     const [x, y] = mB.f(c.mesh.position.x, c.mesh.position.z);
-    mctx.fillStyle = c === P ? '#ffd400' : c.mesh.userData.cor;
+    mctx.fillStyle = c === P ? '#ffd400' : c.abandonou ? '#6b7078' : c.mesh.userData.cor;
     mctx.beginPath(); mctx.arc(x, y, c === P ? 9 : 6, 0, Math.PI * 2); mctx.fill();
     if (c === P) { mctx.strokeStyle = '#111'; mctx.lineWidth = 3; mctx.stroke(); }
   }
